@@ -191,6 +191,8 @@ kontrol app_kullanici "CALL sp_kiralama_olustur" IZIN '^[0-9]+$' \
   "BEGIN; CALL sp_kiralama_olustur($IST_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL); ROLLBACK;"
 kontrol app_kullanici "v_musteri_maskeli" IZIN '\*' "SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;"
 kontrol app_kullanici "v_aktif_kiralamalar: tüm şubeler" IZIN '^subeler=1,2,3,4,5,6 ' "$(subeler v_aktif_kiralamalar)"
+kontrol app_kullanici "personel_id'yi db_kullanici eşleşmesiyle bulma (ön yüz)" IZIN "^$PERSONEL_IST$" \
+  "SELECT personel_id FROM personel WHERE db_kullanici = 'personel_ist';"
 kontrol app_kullanici "SET ROLE postgres (izinsiz rol)" RED 'permission denied to set role "postgres"' \
   "SET ROLE postgres;"
 

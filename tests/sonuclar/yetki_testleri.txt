@@ -160,8 +160,8 @@
 
 === [OK] app_kullanici — CALL sp_kiralama_olustur (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | 50563
   | NOTICE:  Kiralama #50563 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | 50563
 
 === [OK] app_kullanici — v_musteri_maskeli (beklenen: IZIN, desen: \*)
   SQL> SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;
@@ -170,6 +170,10 @@
 === [OK] app_kullanici — v_aktif_kiralamalar: tüm şubeler (beklenen: IZIN, desen: ^subeler=1,2,3,4,5,6 )
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar;
   | subeler=1,2,3,4,5,6 kayit=120
+
+=== [OK] app_kullanici — personel_id'yi db_kullanici eşleşmesiyle bulma (ön yüz) (beklenen: IZIN, desen: ^3$)
+  SQL> SELECT personel_id FROM personel WHERE db_kullanici = 'personel_ist';
+  | 3
 
 === [OK] app_kullanici — SET ROLE postgres (izinsiz rol) (beklenen: RED, desen: permission denied to set role "postgres")
   SQL> SET ROLE postgres;

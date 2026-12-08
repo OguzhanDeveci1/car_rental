@@ -310,7 +310,14 @@ GRANT SELECT ON v_musteri_maskeli, v_musait_araclar, v_aktif_kiralamalar, v_geci
       TO app_kullanici;
 -- security_invoker view'ların okuduğu tablolar ve seçim listeleri için katalog
 GRANT SELECT ON arac, model, marka, sube, kiralama, bakim TO app_kullanici;
-GRANT SELECT (personel_id, sube_id, ad, soyad) ON personel TO app_kullanici;
+-- db_kullanici: Ön yüz, giriş yapan demo kullanıcının personel kaydını
+-- (sp_kiralama_olustur'a verilecek personel_id, ad, şube) bu eşleşmeyle
+-- bulur. Bu kolon şube personeline kapalıdır (meslektaşlarının giriş adlarını
+-- görmemeleri için). app_kullanici zaten demo kullanıcılara SET ROLE ile
+-- geçebilen güvenilir orta katmandır; bu kolon ona yeni bir şey açmaz.
+-- Procedure, verilen personel_id'yi fn_oturum_personeli() ile ayrıca
+-- doğrular ("Başka bir personel adına" kontrolü).
+GRANT SELECT (personel_id, sube_id, ad, soyad, db_kullanici) ON personel TO app_kullanici;
 GRANT EXECUTE ON PROCEDURE sp_kiralama_olustur(INTEGER, INTEGER, INTEGER, DATE, DATE, INTEGER),
                            sp_arac_iade(INTEGER, INTEGER, TEXT, TEXT),
                            sp_kiralama_iptal(INTEGER, TEXT)

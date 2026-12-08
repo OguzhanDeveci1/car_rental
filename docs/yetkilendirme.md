@@ -70,7 +70,7 @@ PostgreSQL'de `PUBLIC` sunucudaki bütün rolleri temsil eder ve varsayılan ola
 
 ### Neden bazı tablolarda SELECT var?
 
-Şube personeline ve uygulamaya `kiralama`, `arac`, `bakim` ve `personel` üzerinde okuma yetkisi verilmesinin nedeni `security_invoker` view'lardır (bölüm 5). Böyle bir view, temel tabloları sorgulayan kullanıcının yetkisiyle okur. Bu tablolardaki satırlar RLS ile süzülür. `personel` tablosunda yalnızca ad ve soyad kolonları açıktır; `db_kullanici`, `rol` ve işe giriş tarihi görünmez. **`musteri` tablosunda hiçbir role yetki yoktur** (yönetici hariç).
+Şube personeline ve uygulamaya `kiralama`, `arac`, `bakim` ve `personel` üzerinde okuma yetkisi verilmesinin nedeni `security_invoker` view'lardır (bölüm 5). Böyle bir view, temel tabloları sorgulayan kullanıcının yetkisiyle okur. Bu tablolardaki satırlar RLS ile süzülür. `personel` tablosunda yalnızca kimlik, şube, ad ve soyad kolonları açıktır; `db_kullanici`, `rol` ve işe giriş tarihi şube personeline görünmez. `app_kullanici` ayrıca `db_kullanici`'yı okuyabilir: ön yüz, giriş yapan demo kullanıcının personel kaydını (sp_kiralama_olustur'a verilecek `personel_id`) bu eşleşmeyle bulur. app_kullanici zaten demo kullanıcılara geçebildiği için bu ona yeni bir bilgi açmaz; procedure verilen kimliği ayrıca doğrular. **`musteri` tablosunda hiçbir role yetki yoktur** (yönetici hariç).
 
 **Yazma:**
 - Yönetici dışında hiçbir rolün herhangi bir tabloya INSERT/UPDATE/DELETE yetkisi yoktur.
@@ -206,7 +206,7 @@ GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
 
 `tests/yetki_testleri.sh` her kullanıcıyla **şifre ile** bağlanır. Docker modunda bağlantı container'ın ağ adresi üzerinden yapılır; orada `scram-sha-256` doğrulaması geçerlidir. Yanlış şifreyle bağlantının reddedildiği ayrıca elle denendi (betikte yok). Yazma denemeleri `BEGIN … ROLLBACK` içindedir.
 
-**Sonuç: 54 / 54 OK.** (Ön yüz yolu, yani `app_kullanici` + `SET LOCAL ROLE`, için 13 test dahil.) Tam tablo `tests/sonuclar/yetki_ozet.md` dosyasında. Öne çıkanlar:
+**Sonuç: 55 / 55 OK.** (Ön yüz yolu, yani `app_kullanici` + `SET LOCAL ROLE`, için 13 test dahil.) Tam tablo `tests/sonuclar/yetki_ozet.md` dosyasında. Öne çıkanlar:
 
 | Kullanıcı | Test | Beklenen | Gelen |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # Yetki testleri — özet
 
-Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 18:51 · **54 / 54 OK**
+Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 19:14 · **55 / 55 OK**
 
 Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: `tests/sonuclar/yetki_testleri.txt`.
 
@@ -47,6 +47,7 @@ Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: 
 | `app_kullanici` | CALL sp_kiralama_olustur | IZIN | 50563 | OK |
 | `app_kullanici` | v_musteri_maskeli | IZIN | 394******22 | OK |
 | `app_kullanici` | v_aktif_kiralamalar: tüm şubeler | IZIN | subeler=1,2,3,4,5,6 kayit=120 | OK |
+| `app_kullanici` | personel_id'yi db_kullanici eşleşmesiyle bulma (ön yüz) | IZIN | 3 | OK |
 | `app_kullanici` | SET ROLE postgres (izinsiz rol) | RED | permission denied to set role "postgres" | OK |
 | `app_kullanici` | →personel_ist: v_aktif_kiralamalar yalnızca şube 1 | IZIN | subeler=1 kayit=36 | OK |
 | `app_kullanici` | →personel_ank: v_aktif_kiralamalar yalnızca şube 2 | IZIN | subeler=2 kayit=22 | OK |
