@@ -61,6 +61,7 @@ export interface Islem {
 async function islemIcinde<T>(
   rol: DemoKullanici | null,
   is: (islem: Islem) => Promise<T>,
+  geriAl = false,
 ): Promise<T> {
   const istemci: PoolClient = await havuz.connect();
   const bildirimler: string[] = [];
@@ -95,7 +96,7 @@ async function islemIcinde<T>(
     };
 
     const sonuc = await is(islem);
-    await istemci.query("COMMIT");
+    await istemci.query(geriAl ? "ROLLBACK" : "COMMIT");
     return sonuc;
   } catch (hata) {
     try {
@@ -127,4 +128,14 @@ export function withRole<T>(kullanici: DemoKullanici, is: (islem: Islem) => Prom
  */
 export function uygulamaOlarak<T>(is: (islem: Islem) => Promise<T>): Promise<T> {
   return islemIcinde(null, is);
+}
+
+/**
+ * Kullanıcının rolüyle çalışır ama işlem HER ZAMAN geri alınır (ROLLBACK).
+ * Yalnızca güvenlik gösteriminde kullanılır: yetkisi olan bir rol (örn.
+ * yönetici) için "INSERT INTO kiralama" denemesi başarılı olsa bile
+ * veritabanında iz bırakmaz.
+ */
+export function denemeOlarak<T>(kullanici: DemoKullanici, is: (islem: Islem) => Promise<T>): Promise<T> {
+  return islemIcinde(kullanici, is, true);
 }

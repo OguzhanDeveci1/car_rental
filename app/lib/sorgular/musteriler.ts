@@ -39,3 +39,57 @@ export function maskeliMusteriAra(t: Islem, arama: string, limit = 20) {
     [likeKacir(arama.trim()), limit],
   );
 }
+
+export interface MusteriGecmisi {
+  musteri_id: number;
+  kiralama_sayisi: number;
+  iptal_sayisi: number;
+  toplam_harcama: number;
+  son_kiralama_tarihi: string | null;
+  en_cok_segment: string | null;
+}
+
+/** v_musteri_kiralama_gecmisi (yalnızca yönetici: sahibinin yetkisiyle çalışan view) */
+export function musteriGecmisi(t: Islem, musteriId: number) {
+  return t.tekSatir<MusteriGecmisi>(
+    `SELECT musteri_id, kiralama_sayisi, iptal_sayisi, toplam_harcama, son_kiralama_tarihi, en_cok_segment
+     FROM v_musteri_kiralama_gecmisi WHERE musteri_id = $1`,
+    [musteriId],
+  );
+}
+
+/** v_musteri_maskeli: tek müşteri */
+export function maskeliMusteri(t: Islem, musteriId: number) {
+  return t.tekSatir<MaskeliMusteri>(
+    `SELECT musteri_id, ad, soyad, tc_no_maskeli, telefon_maskeli, email_maskeli, ehliyet_no,
+            yas, ehliyet_yili, kiralayabilir, kayit_tarihi
+     FROM v_musteri_maskeli WHERE musteri_id = $1`,
+    [musteriId],
+  );
+}
+
+export interface HamMusteri {
+  tc_no: string;
+  telefon: string;
+  email: string;
+  ehliyet_no: string;
+  dogum_tarihi: string;
+  ehliyet_tarihi: string;
+}
+
+/**
+ * musteri tablosundan maskesiz kayıt. Yalnızca rol_yonetici'nin bu tabloda
+ * SELECT yetkisi vardır; başka bir rol çağırırsa veritabanı 42501 döndürür.
+ */
+export function hamMusteri(t: Islem, musteriId: number) {
+  return t.tekSatir<HamMusteri>(
+    `SELECT tc_no, telefon, email, ehliyet_no, dogum_tarihi, ehliyet_tarihi
+     FROM musteri WHERE musteri_id = $1`,
+    [musteriId],
+  );
+}
+
+/** Toplam müşteri sayısı (v_musteri_maskeli) */
+export async function musteriSayisi(t: Islem): Promise<number> {
+  return (await t.tekSatir<{ n: number }>(`SELECT count(*) AS n FROM v_musteri_maskeli`))?.n ?? 0;
+}

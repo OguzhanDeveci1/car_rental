@@ -3,13 +3,14 @@ import type { LucideIcon } from "lucide-react";
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type Vurgu = "notr" | "uyari" | "basari" | "hata";
+type Vurgu = "notr" | "uyari" | "basari" | "hata" | "bilgi";
 
 const VURGU: Record<Vurgu, string> = {
   notr: "bg-kiremit-pastel text-kiremit-en-koyu",
   uyari: "bg-uyari-zemin text-uyari-metin",
   basari: "bg-basari-zemin text-basari-metin",
   hata: "bg-hata-zemin text-hata",
+  bilgi: "bg-bilgi-zemin text-bilgi-metin",
 };
 
 /**
