@@ -1,0 +1,3 @@
+# Bash betikleri Windows'ta da LF satır sonuyla kalmalı
+*.sh  text eol=lf
+*.sql text eol=lf
