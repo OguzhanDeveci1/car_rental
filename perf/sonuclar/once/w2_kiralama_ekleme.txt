@@ -1,0 +1,25 @@
+-- w2_kiralama_ekleme: (yazma maliyeti) kiralama tablosuna 20.000 satır ekleme (iptal durumunda; EXCLUDE dışı)
+-- Aşama: once · 5 çalıştırma (ms): 495.204,488.770,476.810,479.083,488.411 · ortanca: 488.411 ms (çalıştırma 5)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ w2_kiralama_ekleme | (yazma maliyeti) kiralama tablosuna 20.000 satır ekleme (iptal durumunda; EXCLUDE dışı)
+INSERT INTO kiralama (arac_id, musteri_id, personel_id, baslangic, bitis,
+                      baslangic_km, gunluk_ucret, toplam_ucret, durum)
+SELECT arac_id, musteri_id, personel_id, baslangic, bitis,
+       baslangic_km, gunluk_ucret, toplam_ucret, 'iptal'
+FROM kiralama ORDER BY kiralama_id LIMIT 20000;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Insert on kiralama  (cost=0.29..1263.65 rows=0 width=0) (actual time=69.763..69.765 rows=0 loops=1)
+  Buffers: shared hit=81409 dirtied=227 written=227
+  ->  Subquery Scan on "*SELECT*"  (cost=0.29..1263.65 rows=20000 width=628) (actual time=0.016..16.007 rows=20000 loops=1)
+        Buffers: shared hit=20329
+        ->  Limit  (cost=0.29..963.65 rows=20000 width=70) (actual time=0.011..7.089 rows=20000 loops=1)
+              Buffers: shared hit=329
+              ->  Index Scan using pk_kiralama on kiralama kiralama_1  (cost=0.29..2434.46 rows=50535 width=70) (actual time=0.010..5.344 rows=20000 loops=1)
+                    Buffers: shared hit=329
+Planning Time: 0.097 ms
+Trigger for constraint fk_kiralama_arac: time=180.590 calls=20000
+Trigger for constraint fk_kiralama_musteri: time=123.875 calls=20000
+Trigger for constraint fk_kiralama_personel: time=109.249 calls=20000
+Execution Time: 488.411 ms

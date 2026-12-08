@@ -1,0 +1,69 @@
+-- b_musteri_gecmisi: (b) TC no ile bulunan müşterinin kiralama geçmişi ve ödemeleri
+-- Aşama: once · 5 çalıştırma (ms): 92.465,88.986,94.471,89.038,90.499 · ortanca: 90.499 ms (çalıştırma 5)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ b_musteri_gecmisi | (b) TC no ile bulunan müşterinin kiralama geçmişi ve ödemeleri
+SELECT k.kiralama_id, k.baslangic, k.bitis, k.iade_tarihi, k.durum,
+       a.plaka, mr.ad || ' ' || mo.ad AS marka_model,
+       k.toplam_ucret + k.ceza_tutari AS tutar,
+       COALESCE(o.odenen, 0)          AS odenen
+FROM musteri m
+JOIN kiralama k ON k.musteri_id = m.musteri_id
+JOIN arac a     ON a.arac_id    = k.arac_id
+JOIN model mo   ON mo.model_id  = a.model_id
+JOIN marka mr   ON mr.marka_id  = mo.marka_id
+LEFT JOIN LATERAL (
+    SELECT sum(od.tutar) AS odenen FROM odeme od WHERE od.kiralama_id = k.kiralama_id
+) o ON true
+WHERE m.tc_no = :'tc_no'
+ORDER BY k.baslangic DESC;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=8376.17..8376.18 rows=5 width=132) (actual time=90.439..90.448 rows=23 loops=1)
+  Sort Key: k.baslangic DESC
+  Sort Method: quicksort  Memory: 26kB
+  Buffers: shared hit=13924
+  ->  Nested Loop Left Join  (cost=1418.63..8376.11 rows=5 width=132) (actual time=11.502..90.405 rows=23 loops=1)
+        Buffers: shared hit=13924
+        ->  Nested Loop  (cost=8.46..1325.13 rows=5 width=57) (actual time=7.909..8.136 rows=23 loops=1)
+              Join Filter: (mo.marka_id = mr.marka_id)
+              Rows Removed by Join Filter: 276
+              Buffers: shared hit=722
+              ->  Seq Scan on marka mr  (cost=0.00..1.13 rows=13 width=11) (actual time=0.004..0.009 rows=13 loops=1)
+                    Buffers: shared hit=1
+              ->  Materialize  (cost=8.46..1323.04 rows=5 width=54) (actual time=0.608..0.621 rows=23 loops=13)
+                    Buffers: shared hit=721
+                    ->  Nested Loop  (cost=8.46..1323.02 rows=5 width=54) (actual time=7.901..8.034 rows=23 loops=1)
+                          Join Filter: (mo.model_id = a.model_id)
+                          Rows Removed by Join Filter: 920
+                          Buffers: shared hit=721
+                          ->  Seq Scan on model mo  (cost=0.00..1.41 rows=41 width=14) (actual time=0.002..0.007 rows=41 loops=1)
+                                Buffers: shared hit=1
+                          ->  Materialize  (cost=8.46..1318.54 rows=5 width=48) (actual time=0.002..0.193 rows=23 loops=41)
+                                Buffers: shared hit=720
+                                ->  Nested Loop  (cost=8.46..1318.52 rows=5 width=48) (actual time=0.089..7.860 rows=23 loops=1)
+                                      Buffers: shared hit=720
+                                      ->  Hash Join  (cost=8.31..1317.70 rows=5 width=38) (actual time=0.084..7.786 rows=23 loops=1)
+                                            Hash Cond: (k.musteri_id = m.musteri_id)
+                                            Buffers: shared hit=674
+                                            ->  Seq Scan on kiralama k  (cost=0.00..1176.61 rows=50561 width=42) (actual time=0.002..3.504 rows=50561 loops=1)
+                                                  Buffers: shared hit=671
+                                            ->  Hash  (cost=8.30..8.30 rows=1 width=4) (actual time=0.014..0.015 rows=1 loops=1)
+                                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                                  Buffers: shared hit=3
+                                                  ->  Index Scan using uq_musteri_tc_no on musteri m  (cost=0.29..8.30 rows=1 width=4) (actual time=0.011..0.012 rows=1 loops=1)
+                                                        Index Cond: (tc_no = '77354326250'::bpchar)
+                                                        Buffers: shared hit=3
+                                      ->  Index Scan using pk_arac on arac a  (cost=0.14..0.16 rows=1 width=18) (actual time=0.002..0.002 rows=1 loops=23)
+                                            Index Cond: (arac_id = k.arac_id)
+                                            Buffers: shared hit=46
+        ->  Aggregate  (cost=1410.17..1410.18 rows=1 width=32) (actual time=3.573..3.574 rows=1 loops=23)
+              Buffers: shared hit=13202
+              ->  Seq Scan on odeme od  (cost=0.00..1410.16 rows=1 width=5) (actual time=1.489..3.566 rows=1 loops=23)
+                    Filter: (kiralama_id = k.kiralama_id)
+                    Rows Removed by Filter: 66892
+                    Buffers: shared hit=13202
+Planning:
+  Buffers: shared hit=18
+Planning Time: 0.618 ms
+Execution Time: 90.499 ms

@@ -1,0 +1,16 @@
+-- e2_aylik_gelir_mv: (e) Şube bazlı aylık gelir raporu — materialized view
+-- Aşama: sonra · 5 çalıştırma (ms): 0.105,0.086,0.173,0.077,0.076 · ortanca: 0.086 ms (çalıştırma 2)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ e2_aylik_gelir_mv | (e) Şube bazlı aylık gelir raporu — materialized view
+SELECT * FROM mv_sube_aylik_gelir ORDER BY sube_id, ay;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=13.87..14.43 rows=222 width=60) (actual time=0.058..0.068 rows=222 loops=1)
+  Sort Key: sube_id, ay
+  Sort Method: quicksort  Memory: 42kB
+  Buffers: shared hit=3
+  ->  Seq Scan on mv_sube_aylik_gelir  (cost=0.00..5.22 rows=222 width=60) (actual time=0.004..0.019 rows=222 loops=1)
+        Buffers: shared hit=3
+Planning Time: 0.038 ms
+Execution Time: 0.086 ms

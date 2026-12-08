@@ -1,0 +1,26 @@
+-- f_son30_odeme: (f) Son 30 günün ödemeleri, yönteme göre
+-- Aşama: once · 5 çalıştırma (ms): 12.078,11.232,10.615,11.111,10.383 · ortanca: 11.111 ms (çalıştırma 4)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ f_son30_odeme | (f) Son 30 günün ödemeleri, yönteme göre
+SELECT yontem, count(*) AS odeme_sayisi, sum(tutar) AS toplam, round(avg(tutar), 2) AS ortalama
+FROM odeme
+WHERE odeme_zamani >= now() - INTERVAL '30 days'
+GROUP BY yontem
+ORDER BY toplam DESC;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=1756.19..1756.19 rows=3 width=81) (actual time=11.085..11.087 rows=3 loops=1)
+  Sort Key: (sum(tutar)) DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=574
+  ->  HashAggregate  (cost=1756.11..1756.16 rows=3 width=81) (actual time=11.076..11.079 rows=3 loops=1)
+        Group Key: yontem
+        Batches: 1  Memory Usage: 24kB
+        Buffers: shared hit=574
+        ->  Seq Scan on odeme  (cost=0.00..1744.63 rows=1531 width=14) (actual time=10.029..10.656 rows=1548 loops=1)
+              Filter: (odeme_zamani >= (now() - '30 days'::interval))
+              Rows Removed by Filter: 65345
+              Buffers: shared hit=574
+Planning Time: 0.073 ms
+Execution Time: 11.111 ms

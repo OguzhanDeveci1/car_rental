@@ -1,0 +1,25 @@
+-- f_son30_odeme: (f) Son 30 günün ödemeleri, yönteme göre
+-- Aşama: sonra · 5 çalıştırma (ms): 1.077,0.798,1.171,0.853,0.764 · ortanca: 0.853 ms (çalıştırma 4)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ f_son30_odeme | (f) Son 30 günün ödemeleri, yönteme göre
+SELECT yontem, count(*) AS odeme_sayisi, sum(tutar) AS toplam, round(avg(tutar), 2) AS ortalama
+FROM odeme
+WHERE odeme_zamani >= now() - INTERVAL '30 days'
+GROUP BY yontem
+ORDER BY toplam DESC;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=77.59..77.60 rows=3 width=81) (actual time=0.829..0.830 rows=3 loops=1)
+  Sort Key: (sum(tutar)) DESC
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=751
+  ->  HashAggregate  (cost=77.51..77.57 rows=3 width=81) (actual time=0.821..0.824 rows=3 loops=1)
+        Group Key: yontem
+        Batches: 1  Memory Usage: 24kB
+        Buffers: shared hit=751
+        ->  Index Scan using ix_odeme_odeme_zamani on odeme  (cost=0.30..65.52 rows=1599 width=14) (actual time=0.011..0.373 rows=1548 loops=1)
+              Index Cond: (odeme_zamani >= (now() - '30 days'::interval))
+              Buffers: shared hit=751
+Planning Time: 0.067 ms
+Execution Time: 0.853 ms

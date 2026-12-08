@@ -1,0 +1,34 @@
+-- c_arac_kiralamalari: (c) Plakaya göre aracın tüm kiralamaları, yeniden eskiye
+-- Aşama: sonra · 5 çalıştırma (ms): 0.632,0.494,0.469,0.435,0.472 · ortanca: 0.472 ms (çalıştırma 5)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ c_arac_kiralamalari | (c) Plakaya göre aracın tüm kiralamaları, yeniden eskiye
+SELECT k.kiralama_id, k.baslangic, k.bitis, k.iade_tarihi, k.durum,
+       k.musteri_id, k.baslangic_km, k.iade_km, k.toplam_ucret
+FROM arac a
+JOIN kiralama k ON k.arac_id = a.arac_id
+WHERE a.plaka = :'plaka'
+ORDER BY k.baslangic DESC;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=518.52..519.15 rows=253 width=43) (actual time=0.426..0.443 rows=334 loops=1)
+  Sort Key: k.baslangic DESC
+  Sort Method: quicksort  Memory: 45kB
+  Buffers: shared hit=310
+  ->  Nested Loop  (cost=6.25..508.42 rows=253 width=43) (actual time=0.096..0.331 rows=334 loops=1)
+        Buffers: shared hit=310
+        ->  Seq Scan on arac a  (cost=0.00..4.50 rows=1 width=4) (actual time=0.018..0.019 rows=1 loops=1)
+              Filter: ((plaka)::text = '61 GN 514'::text)
+              Rows Removed by Filter: 199
+              Buffers: shared hit=2
+        ->  Bitmap Heap Scan on kiralama k  (cost=6.25..501.39 rows=253 width=47) (actual time=0.076..0.246 rows=334 loops=1)
+              Recheck Cond: (arac_id = a.arac_id)
+              Heap Blocks: exact=306
+              Buffers: shared hit=308
+              ->  Bitmap Index Scan on ix_kiralama_arac_baslangic  (cost=0.00..6.19 rows=253 width=0) (actual time=0.029..0.029 rows=334 loops=1)
+                    Index Cond: (arac_id = a.arac_id)
+                    Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=10
+Planning Time: 0.167 ms
+Execution Time: 0.472 ms

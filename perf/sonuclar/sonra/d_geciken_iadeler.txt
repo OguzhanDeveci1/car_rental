@@ -1,0 +1,61 @@
+-- d_geciken_iadeler: (d) Geciken iadeler (v_geciken_iadeler)
+-- Aşama: sonra · 5 çalıştırma (ms): 38.435,36.507,35.920,36.234,35.962 · ortanca: 36.234 ms (çalıştırma 4)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ d_geciken_iadeler | (d) Geciken iadeler (v_geciken_iadeler)
+SELECT * FROM v_geciken_iadeler ORDER BY gecikme_gun DESC, kiralama_id;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=3221.29..3221.75 rows=184 width=192) (actual time=36.170..36.176 rows=21 loops=1)
+  Sort Key: ((CURRENT_DATE - k.bitis)) DESC, k.kiralama_id
+  Sort Method: quicksort  Memory: 27kB
+  Buffers: shared hit=236
+  ->  Hash Join  (cost=2987.00..3214.37 rows=184 width=192) (actual time=35.975..36.158 rows=21 loops=1)
+        Hash Cond: (k.musteri_id = mu.musteri_id)
+        Buffers: shared hit=236
+        ->  Hash Join  (cost=11.00..28.24 rows=127 width=73) (actual time=0.105..0.153 rows=21 loops=1)
+              Hash Cond: (a.sube_id = s.sube_id)
+              Buffers: shared hit=22
+              ->  Hash Join  (cost=9.86..26.54 rows=127 width=48) (actual time=0.083..0.124 rows=21 loops=1)
+                    Hash Cond: (mo.marka_id = mr.marka_id)
+                    Buffers: shared hit=21
+                    ->  Hash Join  (cost=8.57..24.80 rows=127 width=45) (actual time=0.076..0.110 rows=21 loops=1)
+                          Hash Cond: (a.model_id = mo.model_id)
+                          Buffers: shared hit=20
+                          ->  Hash Join  (cost=6.65..22.51 rows=127 width=39) (actual time=0.063..0.088 rows=21 loops=1)
+                                Hash Cond: (k.arac_id = a.arac_id)
+                                Buffers: shared hit=19
+                                ->  Index Scan using ix_kiralama_bitis_aktif on kiralama k  (cost=0.15..15.67 rows=127 width=25) (actual time=0.005..0.019 rows=21 loops=1)
+                                      Index Cond: (bitis < CURRENT_DATE)
+                                      Buffers: shared hit=17
+                                ->  Hash  (cost=4.00..4.00 rows=200 width=22) (actual time=0.054..0.055 rows=200 loops=1)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 19kB
+                                      Buffers: shared hit=2
+                                      ->  Seq Scan on arac a  (cost=0.00..4.00 rows=200 width=22) (actual time=0.002..0.020 rows=200 loops=1)
+                                            Buffers: shared hit=2
+                          ->  Hash  (cost=1.41..1.41 rows=41 width=14) (actual time=0.011..0.012 rows=41 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on model mo  (cost=0.00..1.41 rows=41 width=14) (actual time=0.002..0.005 rows=41 loops=1)
+                                      Buffers: shared hit=1
+                    ->  Hash  (cost=1.13..1.13 rows=13 width=11) (actual time=0.005..0.006 rows=13 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on marka mr  (cost=0.00..1.13 rows=13 width=11) (actual time=0.002..0.003 rows=13 loops=1)
+                                Buffers: shared hit=1
+              ->  Hash  (cost=1.06..1.06 rows=6 width=29) (actual time=0.010..0.011 rows=6 loops=1)
+                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                    Buffers: shared hit=1
+                    ->  Seq Scan on sube s  (cost=0.00..1.06 rows=6 width=29) (actual time=0.006..0.007 rows=6 loops=1)
+                          Buffers: shared hit=1
+        ->  Hash  (cost=2851.00..2851.00 rows=10000 width=48) (actual time=35.780..35.780 rows=10000 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 767kB
+              Buffers: shared hit=151
+              ->  Subquery Scan on mu  (cost=0.00..2851.00 rows=10000 width=48) (actual time=0.029..33.423 rows=10000 loops=1)
+                    Buffers: shared hit=151
+                    ->  Seq Scan on musteri m  (cost=0.00..2751.00 rows=10000 width=157) (actual time=0.029..32.162 rows=10000 loops=1)
+                          Buffers: shared hit=151
+Planning:
+  Buffers: shared hit=30
+Planning Time: 0.733 ms
+Execution Time: 36.234 ms

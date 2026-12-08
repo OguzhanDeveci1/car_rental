@@ -1,0 +1,23 @@
+-- w1_odeme_ekleme: (yazma maliyeti) odeme tablosuna 20.000 satır ekleme
+-- Aşama: once · 5 çalıştırma (ms): 174.390,171.745,181.660,176.578,171.933 · ortanca: 174.390 ms (çalıştırma 1)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ w1_odeme_ekleme | (yazma maliyeti) odeme tablosuna 20.000 satır ekleme
+INSERT INTO odeme (kiralama_id, tutar, odeme_zamani, yontem, kart_son4)
+SELECT kiralama_id, tutar, odeme_zamani, yontem, kart_son4
+FROM odeme ORDER BY odeme_id LIMIT 20000;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Insert on odeme  (cost=0.29..944.06 rows=0 width=0) (actual time=65.266..65.267 rows=0 loops=1)
+  Buffers: shared hit=80705 dirtied=226 written=226
+  ->  Subquery Scan on "*SELECT*"  (cost=0.29..944.06 rows=20000 width=35) (actual time=0.099..14.644 rows=20000 loops=1)
+        Buffers: shared hit=20247
+        ->  Limit  (cost=0.29..694.06 rows=20000 width=35) (actual time=0.037..6.680 rows=20000 loops=1)
+              Buffers: shared hit=238
+              ->  Index Scan using pk_odeme on odeme odeme_1  (cost=0.29..2320.69 rows=66893 width=35) (actual time=0.037..5.016 rows=20000 loops=1)
+                    Buffers: shared hit=238
+Planning:
+  Buffers: shared hit=34
+Planning Time: 0.418 ms
+Trigger for constraint fk_odeme_kiralama: time=107.860 calls=20000
+Execution Time: 174.390 ms

@@ -1,0 +1,54 @@
+-- a_musait_arac: (a) Şube + tarih aralığı + segment için müsait araç arama
+-- Aşama: sonra · 5 çalıştırma (ms): 0.742,0.183,0.224,0.178,0.190 · ortanca: 0.190 ms (çalıştırma 5)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ a_musait_arac | (a) Şube + tarih aralığı + segment için müsait araç arama
+SELECT a.arac_id, a.plaka, mr.ad AS marka, mo.ad AS model, mo.segment,
+       mo.yakit_tipi, mo.vites, a.gunluk_ucret
+FROM arac a
+JOIN model mo ON mo.model_id = a.model_id
+JOIN marka mr ON mr.marka_id = mo.marka_id
+WHERE a.sube_id = :sube
+  AND a.durum = 'musait'
+  AND mo.segment = :'segment'
+  AND NOT EXISTS (
+      SELECT 1 FROM kiralama k
+      WHERE k.arac_id = a.arac_id
+        AND k.durum <> 'iptal'
+        AND daterange(k.baslangic, k.bitis, '[)') && daterange(:'bas'::date, :'bit'::date, '[)'))
+ORDER BY a.gunluk_ucret;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=43.76..43.77 rows=1 width=51) (actual time=0.160..0.162 rows=5 loops=1)
+  Sort Key: a.gunluk_ucret
+  Sort Method: quicksort  Memory: 25kB
+  Buffers: shared hit=21
+  ->  Nested Loop  (cost=1.90..43.75 rows=1 width=51) (actual time=0.078..0.153 rows=5 loops=1)
+        Join Filter: (mo.marka_id = mr.marka_id)
+        Rows Removed by Join Filter: 34
+        Buffers: shared hit=21
+        ->  Nested Loop Anti Join  (cost=1.90..42.46 rows=1 width=48) (actual time=0.074..0.142 rows=5 loops=1)
+              Buffers: shared hit=16
+              ->  Hash Join  (cost=1.63..6.69 rows=5 width=48) (actual time=0.028..0.046 rows=5 loops=1)
+                    Hash Cond: (a.model_id = mo.model_id)
+                    Buffers: shared hit=3
+                    ->  Seq Scan on arac a  (cost=0.00..5.00 rows=22 width=23) (actual time=0.011..0.027 rows=20 loops=1)
+                          Filter: ((sube_id = 1) AND ((durum)::text = 'musait'::text))
+                          Rows Removed by Filter: 180
+                          Buffers: shared hit=2
+                    ->  Hash  (cost=1.51..1.51 rows=9 width=33) (actual time=0.011..0.012 rows=9 loops=1)
+                          Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                          Buffers: shared hit=1
+                          ->  Seq Scan on model mo  (cost=0.00..1.51 rows=9 width=33) (actual time=0.003..0.007 rows=9 loops=1)
+                                Filter: ((segment)::text = 'ekonomi'::text)
+                                Rows Removed by Filter: 32
+                                Buffers: shared hit=1
+              ->  Index Scan using ex_kiralama_arac_tarih_cakismasi on kiralama k  (cost=0.28..12.14 rows=2 width=4) (actual time=0.019..0.019 rows=0 loops=5)
+                    Index Cond: ((arac_id = a.arac_id) AND (daterange(baslangic, bitis, '[)'::text) && '[2026-12-08,2026-12-11)'::daterange))
+                    Buffers: shared hit=13
+        ->  Seq Scan on marka mr  (cost=0.00..1.13 rows=13 width=11) (actual time=0.001..0.001 rows=8 loops=5)
+              Buffers: shared hit=5
+Planning:
+  Buffers: shared hit=26
+Planning Time: 0.468 ms
+Execution Time: 0.190 ms

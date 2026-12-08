@@ -1,0 +1,33 @@
+-- c_arac_kiralamalari: (c) Plakaya göre aracın tüm kiralamaları, yeniden eskiye
+-- Aşama: once · 5 çalıştırma (ms): 7.564,7.475,7.240,7.847,8.119 · ortanca: 7.564 ms (çalıştırma 1)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ c_arac_kiralamalari | (c) Plakaya göre aracın tüm kiralamaları, yeniden eskiye
+SELECT k.kiralama_id, k.baslangic, k.bitis, k.iade_tarihi, k.durum,
+       k.musteri_id, k.baslangic_km, k.iade_km, k.toplam_ucret
+FROM arac a
+JOIN kiralama k ON k.arac_id = a.arac_id
+WHERE a.plaka = :'plaka'
+ORDER BY k.baslangic DESC;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Sort  (cost=1326.76..1327.39 rows=253 width=43) (actual time=7.512..7.530 rows=334 loops=1)
+  Sort Key: k.baslangic DESC
+  Sort Method: quicksort  Memory: 45kB
+  Buffers: shared hit=676
+  ->  Hash Join  (cost=4.51..1316.66 rows=253 width=43) (actual time=0.050..7.375 rows=334 loops=1)
+        Hash Cond: (k.arac_id = a.arac_id)
+        Buffers: shared hit=673
+        ->  Seq Scan on kiralama k  (cost=0.00..1176.61 rows=50561 width=47) (actual time=0.004..3.241 rows=50561 loops=1)
+              Buffers: shared hit=671
+        ->  Hash  (cost=4.50..4.50 rows=1 width=4) (actual time=0.020..0.021 rows=1 loops=1)
+              Buckets: 1024  Batches: 1  Memory Usage: 9kB
+              Buffers: shared hit=2
+              ->  Seq Scan on arac a  (cost=0.00..4.50 rows=1 width=4) (actual time=0.017..0.018 rows=1 loops=1)
+                    Filter: ((plaka)::text = '61 GN 514'::text)
+                    Rows Removed by Filter: 199
+                    Buffers: shared hit=2
+Planning:
+  Buffers: shared hit=41
+Planning Time: 0.210 ms
+Execution Time: 7.564 ms

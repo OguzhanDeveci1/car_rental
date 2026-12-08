@@ -1,0 +1,46 @@
+-- e1_aylik_gelir_view: (e) Şube bazlı aylık gelir raporu — normal view
+-- Aşama: once · 5 çalıştırma (ms): 92.246,94.994,93.016,100.288,93.711 · ortanca: 93.711 ms (çalıştırma 5)
+-- Ölçüm zamanı: 2026-12-08 18:06
+
+-- @@ e1_aylik_gelir_view | (e) Şube bazlı aylık gelir raporu — normal view
+SELECT * FROM v_sube_aylik_gelir ORDER BY sube_id, ay;
+
+-- EXPLAIN (ANALYZE, BUFFERS) — ortanca çalıştırma:
+Incremental Sort  (cost=7602.51..12587.59 rows=39492 width=137) (actual time=75.923..92.600 rows=222 loops=1)
+  Sort Key: v_sube_aylik_gelir.sube_id, v_sube_aylik_gelir.ay
+  Presorted Key: v_sube_aylik_gelir.sube_id
+  Full-sort Groups: 6  Sort Method: quicksort  Average Memory: 28kB  Peak Memory: 28kB
+  Buffers: shared hit=674, temp read=433 written=434
+  ->  Subquery Scan on v_sube_aylik_gelir  (cost=7579.96..10584.23 rows=39492 width=137) (actual time=69.074..92.492 rows=222 loops=1)
+        Buffers: shared hit=674, temp read=433 written=434
+        ->  GroupAggregate  (cost=7579.96..10189.31 rows=39492 width=145) (actual time=69.073..92.447 rows=222 loops=1)
+              Group Key: a.sube_id, s.ad, (date_trunc('month'::text, (k.baslangic)::timestamp with time zone))
+              Buffers: shared hit=674, temp read=433 written=434
+              ->  Sort  (cost=7579.96..7702.68 rows=49085 width=58) (actual time=68.962..76.353 rows=49112 loops=1)
+                    Sort Key: a.sube_id, s.ad, (date_trunc('month'::text, (k.baslangic)::timestamp with time zone))
+                    Sort Method: external merge  Disk: 3464kB
+                    Buffers: shared hit=674, temp read=433 written=434
+                    ->  Hash Join  (cost=7.64..1907.51 rows=49085 width=58) (actual time=0.070..33.550 rows=49112 loops=1)
+                          Hash Cond: (a.sube_id = s.sube_id)
+                          Buffers: shared hit=674
+                          ->  Hash Join  (cost=6.50..1441.09 rows=49085 width=25) (actual time=0.050..17.077 rows=49112 loops=1)
+                                Hash Cond: (k.arac_id = a.arac_id)
+                                Buffers: shared hit=673
+                                ->  Seq Scan on kiralama k  (cost=0.00..1303.01 rows=49085 width=25) (actual time=0.004..8.789 rows=49112 loops=1)
+                                      Filter: ((durum)::text <> 'iptal'::text)
+                                      Rows Removed by Filter: 1449
+                                      Buffers: shared hit=671
+                                ->  Hash  (cost=4.00..4.00 rows=200 width=8) (actual time=0.043..0.044 rows=200 loops=1)
+                                      Buckets: 1024  Batches: 1  Memory Usage: 16kB
+                                      Buffers: shared hit=2
+                                      ->  Seq Scan on arac a  (cost=0.00..4.00 rows=200 width=8) (actual time=0.003..0.020 rows=200 loops=1)
+                                            Buffers: shared hit=2
+                          ->  Hash  (cost=1.06..1.06 rows=6 width=29) (actual time=0.012..0.012 rows=6 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                Buffers: shared hit=1
+                                ->  Seq Scan on sube s  (cost=0.00..1.06 rows=6 width=29) (actual time=0.007..0.008 rows=6 loops=1)
+                                      Buffers: shared hit=1
+Planning:
+  Buffers: shared hit=8
+Planning Time: 0.324 ms
+Execution Time: 93.711 ms
