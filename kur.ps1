@@ -72,7 +72,7 @@ if ($mode -eq 'docker') {
 
 # ---- 1) public şemasını sıfırla ----
 Write-Host "==> public şeması sıfırlanıyor ($db)" -ForegroundColor Cyan
-$reset = 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;'
+$reset = 'SET client_min_messages = warning; DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public AUTHORIZATION pg_database_owner; GRANT USAGE ON SCHEMA public TO PUBLIC;'
 & $exe @psqlArgs -c $reset
 if ($LASTEXITCODE -ne 0) { Stop-Kurulum "public şeması sıfırlanamadı." }
 

@@ -84,7 +84,8 @@ fi
 
 # ---- 1) public şemasını sıfırla ----
 echo "==> public şeması sıfırlanıyor ($DB)"
-if ! "${psql_cmd[@]}" -c "DROP SCHEMA IF EXISTS public CASCADE;
+if ! "${psql_cmd[@]}" -c "SET client_min_messages = warning;
+                         DROP SCHEMA IF EXISTS public CASCADE;
                          CREATE SCHEMA public AUTHORIZATION pg_database_owner;
                          GRANT USAGE ON SCHEMA public TO PUBLIC;"; then
   echo "HATA: public şeması sıfırlanamadı." >&2
