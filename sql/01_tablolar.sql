@@ -124,6 +124,7 @@ COMMENT ON TABLE musteri IS 'Müşteriler';
 -- gunluk_ucret : kiralama anındaki fiyatın kopyası (Kural 10, tarihsel fiyat)
 -- toplam_ucret : indirim uygulanmış sözleşme tutarı (Kural 5)
 -- ceza_tutari  : geç iade cezası (Kural 6)
+-- iptal_nedeni : yalnızca iptal edilen kiralamada dolu (sp_kiralama_iptal yazar)
 -- -------------------------------------------------------------
 CREATE TABLE kiralama (
     kiralama_id      INTEGER       GENERATED ALWAYS AS IDENTITY,
@@ -139,6 +140,7 @@ CREATE TABLE kiralama (
     toplam_ucret     NUMERIC(10,2) NOT NULL,
     ceza_tutari      NUMERIC(10,2) NOT NULL DEFAULT 0,
     durum            VARCHAR(12)   NOT NULL DEFAULT 'aktif',
+    iptal_nedeni     VARCHAR(255),
     olusturma_zamani TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 COMMENT ON TABLE kiralama IS 'Kiralama sözleşmeleri';

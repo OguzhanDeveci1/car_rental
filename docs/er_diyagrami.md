@@ -81,6 +81,7 @@ erDiagram
         numeric toplam_ucret
         numeric ceza_tutari
         varchar durum "aktif, tamamlandi, iptal"
+        varchar iptal_nedeni "NULL olabilir"
         timestamptz olusturma_zamani
     }
     odeme {

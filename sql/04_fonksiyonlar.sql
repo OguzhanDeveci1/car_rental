@@ -4,9 +4,10 @@
 -- Veritabanı: PostgreSQL
 -- =============================================================
 --
--- İster 8 : En az 2 kullanıcı tanımlı fonksiyon. Bu dosyada 7 fonksiyon:
+-- İster 8 : En az 2 kullanıcı tanımlı fonksiyon. Bu dosyada 8 fonksiyon:
 --             fn_indirim_orani, fn_kiralama_ucreti, fn_arac_musait_mi,
---             fn_gecikme_cezasi, fn_maskele_tc, fn_maskele_telefon, fn_maskele_email
+--             fn_gecikme_cezasi, fn_oturum_personeli,
+--             fn_maskele_tc, fn_maskele_telefon, fn_maskele_email
 -- İster 9 : Maskeleme fonksiyonları (fn_maskele_*). Maskeli view'lar (05) ve
 --           rol yetkileri (08) bu fonksiyonları kullanır.
 --
@@ -261,6 +262,36 @@ $$;
 
 COMMENT ON FUNCTION fn_gecikme_cezasi(INTEGER, DATE) IS
 'Kural 6: max(iade - bitis, 0) × kiralamadaki (tarihsel) günlük ücret × 1,5. İptal ya da olmayan kiralamada hata verir. STABLE.';
+
+
+-- -------------------------------------------------------------
+-- fn_oturum_personeli() → personel
+-- Ne yapar   : Veritabanına bağlanan kullanıcının personel kaydını
+--              döndürür (personel.db_kullanici = session_user). Bağlanan
+--              kullanıcı bir personel değilse (postgres, app_kullanici)
+--              bütün alanları NULL olan bir satır döner.
+-- Neden session_user: 06'daki procedure'ler SECURITY DEFINER'dır. Böyle
+--              bir procedure'ün içinde current_user, procedure'ü çağıran
+--              kişi değil procedure'ün sahibidir. session_user ise
+--              oturumu açan kullanıcıdır ve procedure içinde değişmez.
+--              (Test ederken SET ROLE session_user'ı değiştirmez;
+--              SET SESSION AUTHORIZATION kullanılmalıdır.)
+-- Dönüş      : personel satırı (bulunamazsa alanları NULL)
+-- Volatility : STABLE — personel tablosunu okur.
+-- İster      : İster 8, 9; Kural 7 (procedure'lerin şube kontrolü).
+-- -------------------------------------------------------------
+CREATE FUNCTION fn_oturum_personeli()
+RETURNS personel
+LANGUAGE sql
+STABLE
+AS $$
+    SELECT p.*
+    FROM personel p
+    WHERE p.db_kullanici = session_user;
+$$;
+
+COMMENT ON FUNCTION fn_oturum_personeli() IS
+'Kural 7: bağlanan kullanıcının (session_user) personel kaydı; personel değilse alanları NULL. SECURITY DEFINER procedure içinde de doğru kişiyi verir. STABLE.';
 
 
 -- =============================================================

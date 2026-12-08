@@ -9,22 +9,22 @@ Bu belgede sistemin iş kuralları ve her kuralın veritabanında hangi mekanizm
 | **Procedure** | Kural başka tablolara bakmayı, o anki tarihi ya da o anki kullanıcıyı gerektiriyorsa ve birden fazla tabloya yazılıyorsa. |
 | **RLS** (Row Level Security) | Kural kimin hangi satırları görebileceğini belirliyorsa. |
 
-Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_kisitlar.sql`) ve fonksiyonlar (`04_fonksiyonlar.sql`) yazılmıştır; procedure, view ve RLS adları hâlâ **planlanan** adlardır.
+Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_kisitlar.sql`), fonksiyonlar (`04_fonksiyonlar.sql`), view'lar (`05_viewlar.sql`) ve procedure'ler (`06_procedurelar.sql`) yazılmıştır; RLS politikası adı (`pol_`) hâlâ **planlanan** addır. Procedure'lerin ayrıntıları: `procedureler.md`.
 
 ## Özet tablo
 
-| # | Kural | Mekanizma | Planlanan nesne |
+| # | Kural | Mekanizma | Nesne |
 |---|---|---|---|
 | 1 | Bir araç aynı tarih aralığında yalnızca bir aktif ya da tamamlanmış kiralamaya sahip olabilir. İptal edilenler hariç tutulur. | Constraint (EXCLUDE) + Fonksiyon | `ex_kiralama_arac_tarih_cakismasi`, `fn_arac_musait_mi` |
-| 2 | Müşteri en az 21 yaşında olmalı ve ehliyeti en az 2 yıllık olmalı. | Procedure (+ destekleyici CHECK) | `sp_kiralama_yap`, `chk_musteri_ehliyet_yasi` |
-| 3 | Durumu `bakimda` veya `pasif` olan araç kiralanamaz. | Procedure + Fonksiyon | `sp_kiralama_yap`, `fn_arac_musait_mi` |
+| 2 | Müşteri en az 21 yaşında olmalı ve ehliyeti en az 2 yıllık olmalı. | Procedure (+ destekleyici CHECK) | `sp_kiralama_olustur`, `chk_musteri_ehliyet_yasi` |
+| 3 | Durumu `bakimda` veya `pasif` olan araç kiralanamaz. | Procedure + Fonksiyon | `sp_kiralama_olustur`, `fn_arac_musait_mi` |
 | 4 | Kiralama süresi en az 1, en fazla 90 gündür. | Constraint (CHECK) | `chk_kiralama_sure` |
 | 5 | 7 gün ve üzeri kiralamada %10, 30 gün ve üzeri kiralamada %20 indirim uygulanır. | Fonksiyon | `fn_indirim_orani`, `fn_kiralama_ucreti` |
 | 6 | Geç iade cezası, geciken her gün için günlük ücretin %150'sidir. | Fonksiyon + Procedure | `fn_gecikme_cezasi`, `sp_arac_iade` |
-| 7 | Personel yalnızca kendi şubesindeki araçları kiralayabilir ve yalnızca kendi şubesinin kiralamalarını görür. | Procedure + RLS | `sp_kiralama_yap`, `pol_kiralama_sube` |
+| 7 | Personel yalnızca kendi şubesindeki araçları kiralayabilir ve yalnızca kendi şubesinin kiralamalarını görür. | Procedure + RLS | `sp_kiralama_olustur`, `pol_kiralama_sube` |
 | 8 | İadede araç km'si azalamaz: `iade_km >= baslangic_km`. | Constraint (CHECK) + Procedure | `chk_kiralama_iade_km`, `sp_arac_iade` |
-| 9 | Her 10.000 km'de bir bakım gerekir. | Fonksiyon + View + Procedure | `fn_bakim_gerekli_mi`, `v_bakim_gereken_araclar`, `sp_arac_iade` |
-| 10 | Kiralama anındaki günlük ücret kiralama tablosuna kopyalanır. | Procedure (+ NOT NULL / CHECK) | `sp_kiralama_yap`, `chk_kiralama_gunluk_ucret_pozitif` |
+| 9 | Her 10.000 km'de bir bakım gerekir. | View + Procedure | `v_bakimi_yaklasan_araclar`, `sp_arac_iade` |
+| 10 | Kiralama anındaki günlük ücret kiralama tablosuna kopyalanır. | Procedure (+ NOT NULL / CHECK) | `sp_kiralama_olustur`, `chk_kiralama_gunluk_ucret_pozitif` |
 
 ## Kuralların ayrıntıları
 
@@ -36,12 +36,12 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
   - Aralık yarı açıktır (`[)`). Bu yüzden bir kiralamanın bitiş günü, bir sonraki kiralamanın başlangıç günü olabilir; araç sabah iade edilip aynı gün tekrar kiralanabilir.
   - `WHERE (durum <> 'iptal')` koşulu iptal edilen kiralamaları kontrol dışında bırakır.
   - `arac_id` tamsayısını gist indeksinde `=` ile karşılaştırmak için `btree_gist` eklentisi gerekir.
-- **Sınırlama:** Kısıt planlanan tarihlere (`baslangic`, `bitis`) bakar. Geç iadede aracın gerçek kullanım süresi planlananı aşabilir. Bu boşluğu `fn_arac_musait_mi` kapatır: planlanan bitişi geçmiş ama iade edilmemiş aktif kiralaması olan aracı, teslim edilene kadar meşgul sayar. Kiralama procedure'ü bu fonksiyonu kullanacaktır.
+- **Sınırlama:** Kısıt planlanan tarihlere (`baslangic`, `bitis`) bakar. Geç iadede aracın gerçek kullanım süresi planlananı aşabilir. Bu boşluğu `fn_arac_musait_mi` kapatır: planlanan bitişi geçmiş ama iade edilmemiş aktif kiralaması olan aracı, teslim edilene kadar meşgul sayar. `sp_kiralama_olustur` bu fonksiyonu kullanır.
 - **Önceden kontrol:** `fn_arac_musait_mi(p_arac_id, p_baslangic, p_bitis)` aynı çakışma koşulunu (`daterange && daterange`, iptaller hariç) ve Kural 3'ü (bakımda/pasif) sorgular. Böylece ön yüz, kiralama denemeden önce aracın müsait olup olmadığını sorabilir.
 
 ### Kural 2 — Yaş ve ehliyet süresi
 
-- **Mekanizma:** `sp_kiralama_yap`, kiralamanın başlangıç tarihine göre iki koşulu kontrol eder ve koşul sağlanmazsa hata verir:
+- **Mekanizma:** `sp_kiralama_olustur`, kiralamanın başlangıç tarihine göre iki koşulu kontrol eder ve koşul sağlanmazsa hata verir:
   - `dogum_tarihi + 21 yıl <= baslangic`
   - `ehliyet_tarihi + 2 yıl <= baslangic`
 - **Neden CHECK değil:** Yaş, "bugüne göre" hesaplanan bir değerdir. CHECK içinde `current_date` kullanılırsa sonuç zamana bağlı olur. Bugün geçersiz olan bir satır yarın geçerli hale gelebilir, ya da tam tersi olabilir. PostgreSQL CHECK ifadelerinin değişmez (immutable) olmasını bekler; zamana bağlı bir CHECK, yedekten geri yüklemede bile hata verebilir. Ayrıca kural musteri ve kiralama tablolarını birlikte gerektirir; CHECK ise yalnızca tek bir satıra bakabilir.
@@ -49,7 +49,7 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
 
 ### Kural 3 — Bakımdaki ya da pasif araç kiralanamaz
 
-- **Mekanizma:** `sp_kiralama_yap`, aracın `durum` değeri `musait` değilse kiralamayı reddeder. Kiralama oluşturulduğunda aracın durumunu `kirada` yapar.
+- **Mekanizma:** `sp_kiralama_olustur`, `fn_arac_musait_mi` ile kontrol eder. Aracın `durum` değeri `bakimda` veya `pasif` ise kiralamayı ayrı bir mesajla reddeder (SQLSTATE `55000`). `kirada` durumundaki araç, mevcut kiralamasıyla çakışmayan ileri bir tarih için kiralanabilir. Kiralama bugün başlıyorsa procedure aracın durumunu `kirada` yapar.
 - **Neden procedure:** Kural, kiralama tablosuna yazarken başka bir tabloyu (`arac`) kontrol etmeyi gerektirir.
 - **Atlatılamazlık:** `app_kullanici` ve `rol_sube_personeli` rollerinin `kiralama` tablosuna doğrudan INSERT yetkisi yoktur. Kiralama yalnızca procedure ile oluşturulabildiği için kontrol atlanamaz.
 
@@ -63,7 +63,7 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
 - **Mekanizma:**
   - `fn_indirim_orani(p_gun)`: 30 gün ve üzeri için `0.20`, 7–29 gün için `0.10`, daha kısa süreler için `0` döndürür (IMMUTABLE).
   - `fn_kiralama_ucreti(p_arac_id, p_baslangic, p_bitis)` = `gun × aracın güncel gunluk_ucret'i × (1 − fn_indirim_orani(gun))` (STABLE). Geçersiz tarih, 90 günü aşan süre ya da olmayan araçta hata verir.
-  - `sp_kiralama_yap` sonucu `toplam_ucret` alanına yazar.
+  - `sp_kiralama_olustur` sonucu `toplam_ucret` alanına yazar.
 - **Örnek:** 10 gün × 1000 TL = 10.000 TL; %10 indirimle **9.000 TL**.
 - **Neden fonksiyon:** Aynı hesaplama hem procedure'de hem fiyat teklifi gösteren view'larda ve ön yüzde kullanılacak. Tek bir yerde tanımlanırsa kural değiştiğinde tek yerin güncellenmesi yeterli olur.
 
@@ -78,8 +78,8 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
 
 ### Kural 7 — Personelin şube sınırı
 
-- **Kimlik:** Bağlanan veritabanı kullanıcısının personel kaydı `personel.db_kullanici = current_user` eşleşmesiyle bulunur.
-- **Yazma tarafı (procedure):** `sp_kiralama_yap`, işlemi yapan personelin şubesi ile aracın şubesi aynı değilse kiralamayı reddeder.
+- **Kimlik:** Bağlanan veritabanı kullanıcısının personel kaydı `personel.db_kullanici` eşleşmesiyle bulunur. RLS politikalarında `current_user` kullanılır. SECURITY DEFINER procedure'lerin içinde ise `current_user` procedure'ün sahibi olduğundan `session_user` kullanılır (`fn_oturum_personeli()`).
+- **Yazma tarafı (procedure):** `sp_kiralama_olustur`, kiralamayı yapan personelin (`p_personel_id`) şubesi ile aracın şubesi aynı değilse kiralamayı reddeder. Oturumdaki kullanıcı `personel` rolündeyse yalnızca kendi adına işlem yapabilir. `sp_arac_iade` ve `sp_kiralama_iptal` de oturumdaki personelin şubesini kontrol eder; `yonetici` tüm şubelerde işlem yapabilir.
 - **Okuma tarafı (RLS):**
   - `kiralama` ve `arac` tablolarında RLS etkinleştirilir.
   - `rol_sube_personeli` için tanımlanan politika, kullanıcının yalnızca kendi şubesindeki araçları ve bu araçlara ait kiralamaları görmesini sağlar.
@@ -95,15 +95,16 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
 ### Kural 9 — 10.000 km'de bir bakım
 
 - **Mekanizma:**
-  - `fn_bakim_gerekli_mi(arac_id)`: Aracın güncel km'si ile son bakım km'si (bakım yoksa 0) arasındaki fark 10.000 veya daha fazlaysa `true` döndürür.
-  - `v_bakim_gereken_araclar`: Bakım zamanı gelmiş araçları listeler.
-  - `sp_arac_iade`: İade sonrasında bakım gerekiyorsa aracın durumunu `musait` yerine `bakimda` yapar. Böylece Kural 3 devreye girer ve araç bakımı yapılmadan yeniden kiralanamaz.
+  - Ölçüt: aracın km'si ile son bakım km'si (bakım yoksa 0) arasındaki fark 10.000 veya daha fazlaysa bakım gerekir.
+  - `v_bakimi_yaklasan_araclar`: Farkı 9.000 km'yi geçmiş araçları, bakıma kalan km ile listeler (`gecikmiş` / `yaklaşıyor`).
+  - `sp_arac_iade`: İadede aynı ölçütü iade km'siyle hesaplar. Bakım gerekiyorsa aracın durumunu `musait` yerine `bakimda` yapar ve NOTICE verir. Böylece Kural 3 devreye girer ve araç bakımı yapılmadan yeniden kiralanamaz.
+  - Planlanan `fn_bakim_gerekli_mi` fonksiyonu yazılmadı: ölçüt yalnızca bu iki yerde kullanıldığı için ayrı bir fonksiyona gerek görülmedi.
 - **Neden constraint değil:** Kural, `arac` ve `bakim` tablolarındaki verinin toplamına (son bakım) bağlıdır. Bu yüzden tek satırlık bir CHECK ile ifade edilemez.
 
 ### Kural 10 — Tarihsel günlük ücret
 
 - **Mekanizma:**
-  - `sp_kiralama_yap`, kiralama anında `arac.gunluk_ucret` değerini `kiralama.gunluk_ucret` alanına kopyalar.
+  - `sp_kiralama_olustur`, kiralama anında `arac.gunluk_ucret` değerini `kiralama.gunluk_ucret` alanına kopyalar.
   - Alan `NOT NULL` olarak tanımlanır.
   - `chk_kiralama_gunluk_ucret_pozitif` kısıtı ücretin pozitif olmasını sağlar.
 - **Gerekçe:** Bu bilinçli bir tasarım kararıdır ve normalizasyon ihlali değildir; ayrıntılı açıklama `normalizasyon.md` dosyasının 6. bölümündedir. Kısaca: aracın fiyatı sonradan değişse bile geçmiş kiralamaların tutarı değişmez.

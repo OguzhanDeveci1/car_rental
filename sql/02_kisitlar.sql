@@ -146,6 +146,11 @@ ALTER TABLE kiralama ADD CONSTRAINT chk_kiralama_tamamlandi_iade
         (iade_tarihi IS NULL) = (iade_km IS NULL)
         AND (durum = 'tamamlandi') = (iade_tarihi IS NOT NULL)
     );
+-- İptal nedeni yalnızca iptal edilen kiralamada bulunabilir. Eski iptallerde
+-- neden kaydı olmayabileceği için iptalde zorunlu tutulmaz; zorunluluk
+-- sp_kiralama_iptal içinde denetlenir.
+ALTER TABLE kiralama ADD CONSTRAINT chk_kiralama_iptal_nedeni
+    CHECK (iptal_nedeni IS NULL OR durum = 'iptal');
 -- Kural 10: kopyalanan günlük ücret pozitif olmalı.
 ALTER TABLE kiralama ADD CONSTRAINT chk_kiralama_gunluk_ucret_pozitif
     CHECK (gunluk_ucret > 0);

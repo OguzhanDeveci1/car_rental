@@ -98,6 +98,7 @@ Table kiralama {
   toplam_ucret     numeric(10,2) [not null, note: 'İndirim uygulanmış sözleşme tutarı']
   ceza_tutari      numeric(10,2) [not null, default: 0, note: 'Geç iade cezası']
   durum            varchar(12)   [not null, default: 'aktif', note: "'aktif' | 'tamamlandi' | 'iptal'"]
+  iptal_nedeni     varchar(255)  [null, note: 'Yalnızca iptal edilen kiralamada dolu']
   olusturma_zamani timestamptz   [not null, default: `now()`]
 
   Note: 'EXCLUDE: aynı araç için iptal edilmemiş kiralamaların [baslangic, bitis) aralıkları çakışamaz.'
