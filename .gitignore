@@ -1,2 +1,32 @@
-# Gizli bağlantı bilgileri
+# --- Gizli bağlantı bilgileri ---
 .env
+.env.local
+*.pgpass
+
+# --- Veritabanı dökümleri / yedekler ---
+*.dump
+*.backup
+*.bak
+
+# --- Loglar ve geçici dosyalar ---
+*.log
+*.tmp
+tmp/
+
+# --- İşletim sistemi ---
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- Editör / IDE ---
+.vscode/
+.idea/
+*.swp
+
+# --- Ön yüz bağımlılıkları ve derleme çıktıları (app/) ---
+node_modules/
+dist/
+build/
+__pycache__/
+.venv/
+venv/
