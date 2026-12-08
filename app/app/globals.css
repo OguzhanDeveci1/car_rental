@@ -1,0 +1,218 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Araç Kiralama — tasarım sistemi (kiremit + bej, tek açık tema)
+ *
+ * shadcn bileşenleri standart token adlarını (--primary, --card, ...) kullanır;
+ * bu adlar aşağıda palete eşlenir. Ek tokenlar: kiremit tonları, durum
+ * renkleri (zeytin / hardal / bordo / petrol) ve kenar çubuğu.
+ *
+ * WCAG AA kontrastı (hesaplanan oranlar yorumlarda):
+ *   - Metin renkleri, zemin üzerinde en az 4.5:1 olacak şekilde seçildi.
+ *     İstenen paletteki tonlardan bazıları metin olarak yetersizdi; onların
+ *     koyu "metin" varyantları eklendi (aşağıda "-metin" ile biten tokenlar).
+ *   - Form alanı kenarları (--input) zeminle en az 3:1.
+ *   - Kum rengi (--border) yalnızca dekoratif ayraçlarda kullanılır.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-6: var(--chart-6);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Kiremit ölçeği */
+  --color-kiremit: var(--kiremit);
+  --color-kiremit-koyu: var(--kiremit-koyu);
+  --color-kiremit-en-koyu: var(--kiremit-en-koyu);
+  --color-kiremit-metin: var(--kiremit-metin);
+  --color-kiremit-acik: var(--kiremit-acik);
+  --color-kiremit-pastel: var(--kiremit-pastel);
+  --color-bej: var(--bej);
+  --color-bej-acik: var(--bej-acik);
+  --color-kum: var(--kum);
+  --color-taupe: var(--taupe);
+
+  /* Durum renkleri: dolgu / metin / açık zemin */
+  --color-basari: var(--basari);
+  --color-basari-metin: var(--basari-metin);
+  --color-basari-zemin: var(--basari-zemin);
+  --color-uyari: var(--uyari);
+  --color-uyari-metin: var(--uyari-metin);
+  --color-uyari-zemin: var(--uyari-zemin);
+  --color-hata: var(--hata);
+  --color-hata-zemin: var(--hata-zemin);
+  --color-bilgi: var(--bilgi);
+  --color-bilgi-metin: var(--bilgi-metin);
+  --color-bilgi-zemin: var(--bilgi-zemin);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Sıcak tonlu, çok hafif gölgeler (kiremit-en-koyu bazlı) */
+  --shadow-sicak-sm: 0 1px 2px rgb(110 47 23 / 0.06);
+  --shadow-sicak: 0 1px 2px rgb(110 47 23 / 0.05), 0 4px 14px -4px rgb(110 47 23 / 0.08);
+  --shadow-sicak-lg: 0 2px 4px rgb(110 47 23 / 0.06), 0 12px 32px -8px rgb(110 47 23 / 0.16);
+}
+
+:root {
+  /* Ham palet */
+  --kiremit: #b4532a;          /* birincil; üzerinde bej metin 4.71:1 */
+  --kiremit-koyu: #8f3f1f;     /* hover; üzerinde bej 6.84:1 */
+  --kiremit-en-koyu: #6e2f17;  /* kenar çubuğu */
+  --kiremit-metin: #a14a25;    /* kiremit renkli metin; bej üzerinde 5.23:1 (#b4532a 4.37 kalıyordu) */
+  --kiremit-acik: #d98b6a;     /* yalnızca dekor / grafik */
+  --kiremit-pastel: #f2d3c4;   /* rozet ve vurgu zemini; üzerinde #8f3f1f 5.14:1 */
+  --bej: #f6efe6;              /* sayfa zemini */
+  --bej-acik: #fbf8f3;         /* kart yüzeyi */
+  --kum: #e5d6c3;              /* dekoratif kenarlık ve ayraç */
+  --taupe: #8a7563;            /* ikon / dekor; metin için --muted-foreground */
+  --kahve: #3a2a20;            /* ana metin; bej üzerinde 12.0:1 */
+
+  --basari: #6b7b3a;           /* zeytin dolgu; üzerinde beyaz 4.65:1 */
+  --basari-metin: #5a6830;     /* bej üzerinde 5.32:1 */
+  --basari-zemin: #e8ebd9;
+  --uyari: #c8922e;            /* hardal dolgu; üzerinde koyu kahve 4.97:1 */
+  --uyari-metin: #86601a;      /* bej üzerinde 4.97:1 (#c8922e metin olarak 2.61) */
+  --uyari-zemin: #f6e9cf;
+  --hata: #8e2a2a;             /* koyu bordo; bej üzerinde 7.88:1 */
+  --hata-zemin: #f3deda;
+  --bilgi: #4f7a7a;            /* soluk petrol dolgu; üzerinde bej 4.51:1 */
+  --bilgi-metin: #436969;      /* bej üzerinde 5.32:1 */
+  --bilgi-zemin: #dde8e6;
+
+  /* shadcn token eşlemesi */
+  --background: var(--bej);
+  --foreground: var(--kahve);
+  --card: var(--bej-acik);
+  --card-foreground: var(--kahve);
+  --popover: var(--bej-acik);
+  --popover-foreground: var(--kahve);
+  --primary: var(--kiremit);
+  --primary-foreground: var(--bej-acik);
+  --secondary: #efe5d8;
+  --secondary-foreground: var(--kahve);
+  --muted: #efe5d8;
+  --muted-foreground: #725e4d; /* koyu taupe; bej 5.38:1, kart 5.79:1 (#8a7563 3.83 kalıyordu) */
+  --accent: var(--kiremit-pastel);
+  --accent-foreground: var(--kiremit-en-koyu);
+  --destructive: var(--hata);
+  --border: var(--kum);
+  --input: #9c8670;            /* form kenarı; kart 3.27:1, bej 3.04:1 */
+  --ring: var(--kiremit);
+  --radius: 0.625rem;
+
+  /* Grafik serileri (şubeler): ayrışan toprak tonları */
+  --chart-1: #b4532a;
+  --chart-2: #4f7a7a;
+  --chart-3: #6b7b3a;
+  --chart-4: #c8922e;
+  --chart-5: #8a7563;
+  --chart-6: #8e2a2a;
+
+  /* Kenar çubuğu: koyu kiremit zemin, bej metin (8.84:1) */
+  --sidebar: var(--kiremit-en-koyu);
+  --sidebar-foreground: var(--bej);
+  --sidebar-primary: var(--bej);
+  --sidebar-primary-foreground: var(--kiremit-en-koyu);
+  --sidebar-accent: var(--kiremit-koyu);
+  --sidebar-accent-foreground: var(--bej);
+  --sidebar-border: rgb(246 239 230 / 0.14);
+  --sidebar-ring: var(--kiremit-pastel);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading;
+    text-wrap: balance;
+    font-optical-sizing: auto;
+  }
+  button,
+  a,
+  [role="button"],
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+  /* Tüm etkileşimli öğelerde görünür odak (klavye) */
+  :where(a, button, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer utilities {
+  /* Uzun metinler (müşteri adı, e-posta) taşmasın */
+  .kirilabilir {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
