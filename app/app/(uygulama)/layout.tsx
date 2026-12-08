@@ -9,7 +9,7 @@ export default async function UygulamaDuzeni({ children }: LayoutProps<"/">) {
   const oturum = await oturumuZorunluKil();
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[17rem_1fr] lg:bg-[linear-gradient(to_right,var(--sidebar)_17rem,transparent_17rem)]">
       <a
         href="#icerik"
         className="sr-only z-50 rounded-lg bg-kiremit px-4 py-2 text-bej-acik focus:not-sr-only focus:fixed focus:top-3 focus:left-3"

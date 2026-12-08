@@ -143,13 +143,16 @@
   --ring: var(--kiremit);
   --radius: 0.625rem;
 
-  /* Grafik serileri (şubeler): ayrışan toprak tonları */
+  /* Grafik serileri (şubeler, sabit sıra). dataviz doğrulayıcısından geçti
+     (kart zemini #fbf8f3): açıklık bandı, doygunluk ≥ 0.1, renk körlüğü
+     ΔE ≥ 11.6, normal görüş ΔE ≥ 19, zemine kontrast ≥ 3:1. Durum renkleri
+     (zeytin/hardal/bordo/petrol) grafik serisi olarak KULLANILMAZ. */
   --chart-1: #b4532a;
-  --chart-2: #4f7a7a;
-  --chart-3: #6b7b3a;
-  --chart-4: #c8922e;
-  --chart-5: #8a7563;
-  --chart-6: #8e2a2a;
+  --chart-2: #00809a;
+  --chart-3: #a87510;
+  --chart-4: #7b4f9e;
+  --chart-5: #4f8a2a;
+  --chart-6: #9b2f55;
 
   /* Kenar çubuğu: koyu kiremit zemin, bej metin (8.84:1) */
   --sidebar: var(--kiremit-en-koyu);
