@@ -1,7 +1,8 @@
 -- =============================================================
 -- Araç Kiralama Sistemi — Test verisi doğrulama sorguları
--- Çalıştırma: docker compose exec -T db psql -U postgres -d arac_kiralama -f /test/veri_dogrulama.sql
---   (ya da: Get-Content test\veri_dogrulama.sql | docker compose exec -T db psql -U postgres -d arac_kiralama)
+-- Çalıştırma:
+--   Get-Content tests\veri_dogrulama.sql | docker compose exec -T db psql -X -q -U postgres -d arac_kiralama
+--   (Git Bash: docker compose exec -T db psql -X -q -U postgres -d arac_kiralama < tests/veri_dogrulama.sql)
 -- "hata" sütunu olan kontrollerde beklenen değer 0'dır.
 -- =============================================================
 \pset footer off

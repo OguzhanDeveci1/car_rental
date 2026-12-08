@@ -9,18 +9,18 @@ Bu belgede sistemin iş kuralları ve her kuralın veritabanında hangi mekanizm
 | **Procedure** | Kural başka tablolara bakmayı, o anki tarihi ya da o anki kullanıcıyı gerektiriyorsa ve birden fazla tabloya yazılıyorsa. |
 | **RLS** (Row Level Security) | Kural kimin hangi satırları görebileceğini belirliyorsa. |
 
-Belgede geçen nesne adları **planlanan** adlardır; SQL adımında kesinleşir ve bu belge güncellenir.
+Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_kisitlar.sql`) ve fonksiyonlar (`04_fonksiyonlar.sql`) yazılmıştır; procedure, view ve RLS adları hâlâ **planlanan** adlardır.
 
 ## Özet tablo
 
 | # | Kural | Mekanizma | Planlanan nesne |
 |---|---|---|---|
-| 1 | Bir araç aynı tarih aralığında yalnızca bir aktif ya da tamamlanmış kiralamaya sahip olabilir. İptal edilenler hariç tutulur. | Constraint (EXCLUDE) | `ex_kiralama_arac_tarih_cakismasi` |
+| 1 | Bir araç aynı tarih aralığında yalnızca bir aktif ya da tamamlanmış kiralamaya sahip olabilir. İptal edilenler hariç tutulur. | Constraint (EXCLUDE) + Fonksiyon | `ex_kiralama_arac_tarih_cakismasi`, `fn_arac_musait_mi` |
 | 2 | Müşteri en az 21 yaşında olmalı ve ehliyeti en az 2 yıllık olmalı. | Procedure (+ destekleyici CHECK) | `sp_kiralama_yap`, `chk_musteri_ehliyet_yasi` |
-| 3 | Durumu `bakimda` veya `pasif` olan araç kiralanamaz. | Procedure | `sp_kiralama_yap` |
+| 3 | Durumu `bakimda` veya `pasif` olan araç kiralanamaz. | Procedure + Fonksiyon | `sp_kiralama_yap`, `fn_arac_musait_mi` |
 | 4 | Kiralama süresi en az 1, en fazla 90 gündür. | Constraint (CHECK) | `chk_kiralama_sure` |
-| 5 | 7 gün ve üzeri kiralamada %10, 30 gün ve üzeri kiralamada %20 indirim uygulanır. | Fonksiyon | `fn_indirim_orani`, `fn_kiralama_tutari` |
-| 6 | Geç iade cezası, geciken her gün için günlük ücretin %150'sidir. | Fonksiyon + Procedure | `fn_gec_iade_cezasi`, `sp_arac_iade` |
+| 5 | 7 gün ve üzeri kiralamada %10, 30 gün ve üzeri kiralamada %20 indirim uygulanır. | Fonksiyon | `fn_indirim_orani`, `fn_kiralama_ucreti` |
+| 6 | Geç iade cezası, geciken her gün için günlük ücretin %150'sidir. | Fonksiyon + Procedure | `fn_gecikme_cezasi`, `sp_arac_iade` |
 | 7 | Personel yalnızca kendi şubesindeki araçları kiralayabilir ve yalnızca kendi şubesinin kiralamalarını görür. | Procedure + RLS | `sp_kiralama_yap`, `pol_kiralama_sube` |
 | 8 | İadede araç km'si azalamaz: `iade_km >= baslangic_km`. | Constraint (CHECK) + Procedure | `chk_kiralama_iade_km`, `sp_arac_iade` |
 | 9 | Her 10.000 km'de bir bakım gerekir. | Fonksiyon + View + Procedure | `fn_bakim_gerekli_mi`, `v_bakim_gereken_araclar`, `sp_arac_iade` |
@@ -36,7 +36,8 @@ Belgede geçen nesne adları **planlanan** adlardır; SQL adımında kesinleşir
   - Aralık yarı açıktır (`[)`). Bu yüzden bir kiralamanın bitiş günü, bir sonraki kiralamanın başlangıç günü olabilir; araç sabah iade edilip aynı gün tekrar kiralanabilir.
   - `WHERE (durum <> 'iptal')` koşulu iptal edilen kiralamaları kontrol dışında bırakır.
   - `arac_id` tamsayısını gist indeksinde `=` ile karşılaştırmak için `btree_gist` eklentisi gerekir.
-- **Sınırlama:** Kısıt planlanan tarihlere (`baslangic`, `bitis`) bakar. Geç iadede aracın gerçek kullanım süresi planlananı aşabilir. Bu durum Kural 3 ile yakalanır: araç iade edilene kadar `durum = 'kirada'` olduğu için yeni kiralama procedure'ü aracı reddeder.
+- **Sınırlama:** Kısıt planlanan tarihlere (`baslangic`, `bitis`) bakar. Geç iadede aracın gerçek kullanım süresi planlananı aşabilir. Bu boşluğu `fn_arac_musait_mi` kapatır: planlanan bitişi geçmiş ama iade edilmemiş aktif kiralaması olan aracı, teslim edilene kadar meşgul sayar. Kiralama procedure'ü bu fonksiyonu kullanacaktır.
+- **Önceden kontrol:** `fn_arac_musait_mi(p_arac_id, p_baslangic, p_bitis)` aynı çakışma koşulunu (`daterange && daterange`, iptaller hariç) ve Kural 3'ü (bakımda/pasif) sorgular. Böylece ön yüz, kiralama denemeden önce aracın müsait olup olmadığını sorabilir.
 
 ### Kural 2 — Yaş ve ehliyet süresi
 
@@ -60,8 +61,8 @@ Belgede geçen nesne adları **planlanan** adlardır; SQL adımında kesinleşir
 ### Kural 5 — Süreye bağlı indirim
 
 - **Mekanizma:**
-  - `fn_indirim_orani(gun_sayisi)`: 30 gün ve üzeri için `0.20`, 7–29 gün için `0.10`, daha kısa süreler için `0` döndürür.
-  - `fn_kiralama_tutari(gunluk_ucret, baslangic, bitis)` = `gun × gunluk_ucret × (1 − indirim_orani)`.
+  - `fn_indirim_orani(p_gun)`: 30 gün ve üzeri için `0.20`, 7–29 gün için `0.10`, daha kısa süreler için `0` döndürür (IMMUTABLE).
+  - `fn_kiralama_ucreti(p_arac_id, p_baslangic, p_bitis)` = `gun × aracın güncel gunluk_ucret'i × (1 − fn_indirim_orani(gun))` (STABLE). Geçersiz tarih, 90 günü aşan süre ya da olmayan araçta hata verir.
   - `sp_kiralama_yap` sonucu `toplam_ucret` alanına yazar.
 - **Örnek:** 10 gün × 1000 TL = 10.000 TL; %10 indirimle **9.000 TL**.
 - **Neden fonksiyon:** Aynı hesaplama hem procedure'de hem fiyat teklifi gösteren view'larda ve ön yüzde kullanılacak. Tek bir yerde tanımlanırsa kural değiştiğinde tek yerin güncellenmesi yeterli olur.
@@ -69,7 +70,7 @@ Belgede geçen nesne adları **planlanan** adlardır; SQL adımında kesinleşir
 ### Kural 6 — Geç iade cezası
 
 - **Mekanizma:**
-  - `fn_gec_iade_cezasi(bitis, iade_tarihi, gunluk_ucret)` = `max(iade_tarihi − bitis, 0) × gunluk_ucret × 1.5`.
+  - `fn_gecikme_cezasi(p_kiralama_id, p_iade_tarihi)` = `max(p_iade_tarihi − bitis, 0) × kiralama.gunluk_ucret × 1.5` (STABLE). İptal edilmiş ya da olmayan kiralamada hata verir.
   - `sp_arac_iade` iade sırasında sonucu `ceza_tutari` alanına yazar.
   - `chk_kiralama_ceza_negatif_degil` kısıtı cezanın negatif olmasını engeller.
 - **Örnek:** Günlüğü 1200 TL olan araç 2 gün geç iade edilirse ceza 2 × 1200 × 1,5 = **3.600 TL** olur.
