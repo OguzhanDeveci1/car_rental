@@ -1,0 +1,135 @@
+// =============================================================
+// Araç Kiralama Sistemi — ER şeması (DBML)
+// dbdiagram.io'ya yapıştırılarak görselleştirilebilir.
+//
+// Kaynak: proje tasarımı ("Tablolar"). Bu dosya kolon tipleri ve
+// NULL/NOT NULL kararları için referanstır; sql/01_tablolar.sql
+// ve sql/02_kisitlar.sql bununla tutarlı olmalıdır.
+//
+// Notlar:
+//  - Tüm PK'ler INTEGER GENERATED ALWAYS AS IDENTITY'dir.
+//  - Durum/tip alanları VARCHAR + CHECK ile sınırlanır (ENUM tipi kullanılmaz);
+//    izinli değerler kolon notlarında yazılıdır.
+//  - Tüm FK'ler ON DELETE RESTRICT: hiçbir kayıt fiziksel olarak silinmez,
+//    örneğin araç silinmek yerine durum = 'pasif' yapılır.
+// =============================================================
+
+Project arac_kiralama {
+  database_type: 'PostgreSQL'
+  Note: 'Araç Kiralama Sistemi — veritabanı dersi projesi (9 tablo, 3NF)'
+}
+
+Table sube {
+  sube_id   integer      [pk, increment]
+  ad        varchar(100) [not null, unique]
+  il        varchar(50)  [not null]
+  adres     varchar(255) [not null]
+  telefon   varchar(20)  [not null]
+
+  Note: 'Kiralama şubeleri'
+}
+
+Table personel {
+  personel_id      integer     [pk, increment]
+  sube_id          integer     [not null]
+  ad               varchar(50) [not null]
+  soyad            varchar(50) [not null]
+  rol              varchar(20) [not null, note: "'yonetici' | 'personel' | 'muhasebe'"]
+  db_kullanici     varchar(63) [unique, note: 'Personelin PostgreSQL kullanıcı adı; RLS current_user ile eşleştirir. Veritabanı hesabı olmayan personel için NULL.']
+  ise_giris_tarihi date        [not null]
+
+  Note: 'Şube çalışanları'
+}
+
+Table marka {
+  marka_id integer     [pk, increment]
+  ad       varchar(50) [not null, unique]
+}
+
+Table model {
+  model_id   integer     [pk, increment]
+  marka_id   integer     [not null]
+  ad         varchar(50) [not null]
+  yakit_tipi varchar(10) [not null, note: "'benzin' | 'dizel' | 'hibrit' | 'elektrik'"]
+  vites      varchar(10) [not null, note: "'manuel' | 'otomatik'"]
+  segment    varchar(10) [not null, note: "'ekonomi' | 'orta' | 'premium' | 'suv'"]
+
+  indexes {
+    (marka_id, ad) [unique, name: 'uq_model_marka_ad']
+  }
+}
+
+Table arac {
+  arac_id      integer       [pk, increment]
+  model_id     integer       [not null]
+  sube_id      integer       [not null]
+  plaka        varchar(15)   [not null, unique]
+  model_yili   smallint      [not null]
+  renk         varchar(30)   [not null]
+  km           integer       [not null, default: 0]
+  gunluk_ucret numeric(10,2) [not null, note: 'Güncel liste fiyatı']
+  durum        varchar(10)   [not null, default: 'musait', note: "'musait' | 'kirada' | 'bakimda' | 'pasif'"]
+}
+
+Table musteri {
+  musteri_id     integer      [pk, increment]
+  tc_no          char(11)     [not null, unique]
+  ad             varchar(50)  [not null]
+  soyad          varchar(50)  [not null]
+  dogum_tarihi   date         [not null]
+  telefon        varchar(20)  [not null]
+  email          varchar(150) [unique, note: 'İsteğe bağlı']
+  ehliyet_no     varchar(20)  [not null, unique]
+  ehliyet_tarihi date         [not null]
+  kayit_tarihi   date         [not null, default: `current_date`]
+}
+
+Table kiralama {
+  kiralama_id      integer       [pk, increment]
+  arac_id          integer       [not null]
+  musteri_id       integer       [not null]
+  personel_id      integer       [not null, note: 'Kiralamayı yapan personel']
+  baslangic        date          [not null]
+  bitis            date          [not null, note: 'Planlanan iade günü; süre = bitis - baslangic (1..90 gün)']
+  iade_tarihi      date          [null, note: 'Araç iade edilene kadar NULL']
+  baslangic_km     integer       [not null, note: 'Kiralama anındaki araç km (anlık değer)']
+  iade_km          integer       [null, note: 'iade_km >= baslangic_km']
+  gunluk_ucret     numeric(10,2) [not null, note: 'Kiralama anındaki fiyatın kopyası (tarihsel fiyat)']
+  toplam_ucret     numeric(10,2) [not null, note: 'İndirim uygulanmış sözleşme tutarı']
+  ceza_tutari      numeric(10,2) [not null, default: 0, note: 'Geç iade cezası']
+  durum            varchar(12)   [not null, default: 'aktif', note: "'aktif' | 'tamamlandi' | 'iptal'"]
+  olusturma_zamani timestamptz   [not null, default: `now()`]
+
+  Note: 'EXCLUDE: aynı araç için iptal edilmemiş kiralamaların [baslangic, bitis) aralıkları çakışamaz.'
+}
+
+Table odeme {
+  odeme_id     integer       [pk, increment]
+  kiralama_id  integer       [not null]
+  tutar        numeric(10,2) [not null]
+  odeme_zamani timestamptz   [not null, default: `now()`]
+  yontem       varchar(12)   [not null, note: "'nakit' | 'kredi_karti' | 'havale'"]
+  kart_son4    char(4)       [null, note: 'Yalnızca kredi kartı ödemelerinde dolu']
+
+  Note: 'Bir kiralamanın birden fazla (parçalı) ödemesi olabilir.'
+}
+
+Table bakim {
+  bakim_id     integer       [pk, increment]
+  arac_id      integer       [not null]
+  bakim_tarihi date          [not null]
+  bakim_km     integer       [not null]
+  aciklama     text          [null]
+  maliyet      numeric(10,2) [not null]
+}
+
+// ---------------- İlişkiler (çok tarafı > tek tarafı) ----------------
+Ref fk_personel_sube:    personel.sube_id    > sube.sube_id          [delete: restrict]
+Ref fk_model_marka:      model.marka_id      > marka.marka_id        [delete: restrict]
+Ref fk_arac_model:       arac.model_id       > model.model_id        [delete: restrict]
+Ref fk_arac_sube:        arac.sube_id        > sube.sube_id          [delete: restrict]
+Ref fk_kiralama_arac:    kiralama.arac_id    > arac.arac_id          [delete: restrict]
+Ref fk_kiralama_musteri: kiralama.musteri_id > musteri.musteri_id    [delete: restrict]
+Ref fk_kiralama_personel: kiralama.personel_id > personel.personel_id [delete: restrict]
+Ref fk_odeme_kiralama:   odeme.kiralama_id   > kiralama.kiralama_id  [delete: restrict]
+Ref fk_bakim_arac:       bakim.arac_id       > arac.arac_id          [delete: restrict]
