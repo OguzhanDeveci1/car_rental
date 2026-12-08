@@ -148,11 +148,13 @@ Toplam süre buna rağmen 43 ms'den yalnızca 36 ms'ye indi. Sonraki planda 36,2
 
 Neden şu: `v_geciken_iadeler` müşteri adını ve telefonunu `v_musteri_maskeli` üzerinden alır (05'teki güvenlik kararı). `v_musteri_maskeli` bir `security_barrier` view'dır ve planlayıcı onu dış sorguyla birleştiremez (flatten etmez). Bu yüzden 21 gecikmiş kiralama için **10.000 müşterinin tamamı** maskelenir (`fn_maskele_telefon` ve `fn_maskele_email` PL/pgSQL fonksiyonlarıdır), sonra hash join ile 21'i seçilir. `v_musteri_maskeli` tek başına 10.000 satır için ~90 ms sürüyor.
 
-Deney: aynı sorgu ham `musteri` tablosuyla yazılıp maske yalnızca sonuç satırlarına uygulandığında süre **~6 ms**. Darboğaz index değil, maskeli view'ın yapısıdır. Olası çözümler (bu adımda uygulanmadı, 08 tasarlanırken karar verilmeli):
+Deney: aynı sorgu ham `musteri` tablosuyla yazılıp maske yalnızca sonuç satırlarına uygulandığında süre **~6 ms**. Darboğaz index değil, maskeli view'ın yapısıdır. Olası çözümler:
 
 1. Maskeleme fonksiyonlarını LANGUAGE sql ile yazmak. Böylece planlayıcı bunları satır içine açabilir (inline) ve satır başı maliyet düşer; ancak 10.000 satırın tamamı yine işlenir.
 2. Gecikme ve aktif kiralama view'larında maskeli view yerine `musteri`'ye doğrudan JOIN yapıp maskeyi çıktı kolonunda uygulamak. Bu view'lar 08'de `security_invoker = true` olacağı için o durumda rollere `musteri` üzerinde kolon düzeyinde yetki gerekir. Yetkilendirme tasarımındaki (`docs/yetkilendirme.md`) "hiçbir role `musteri` yetkisi verilmez" kararıyla çelişir.
 3. View'ı SECURITY DEFINER bir set-returning fonksiyona çevirmek.
+
+**Karar (08):** Hiçbiri uygulanmadı; güvenlik tercih edildi. Seçenek 2, "yönetici dışında hiçbir role `musteri` tablosunda yetki verilmez" kuralını bozacağı için reddedildi. Seçenek 3, `security_invoker` view'larda RLS'in sorgulayan kullanıcıya göre çalışmasını kaybettirirdi. Bugünkü ölçekte ~35 ms'lik maliyet ön yüzde fark edilmez (`/geciken-iadeler` sayfası). Müşteri sayısı yüz binlere çıkarsa önce seçenek 1 (inline edilebilen SQL fonksiyonları) denenmelidir.
 
 ### 4.3 (e1) Normal view — index fayda veremez
 

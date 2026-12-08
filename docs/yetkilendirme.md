@@ -249,7 +249,7 @@ GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
 
 Ön yüz eklenince RLS yardımcı fonksiyonu (`fn_aktif_kullanici_sube_id`, 08) ve procedure'lerin personeli bulan fonksiyonu (`fn_oturum_personeli`, 04) düzeltildi (commit `28f7854`).
 
-**Sorun.** İki fonksiyon da SECURITY DEFINER'dır, yani sahibinin (postgres) yetkisiyle çalışır. Böyle bir fonksiyonun içinde:
+**Sorun.** `fn_aktif_kullanici_sube_id` SECURITY DEFINER'dır. `fn_oturum_personeli` ise INVOKER'dır ama yalnızca SECURITY DEFINER procedure'lerin içinden çağrılır. İkisi de böylece sahibin (postgres) kimliğiyle çalışır. Bu bağlamda:
 
 | İfade | Değeri | Kullanılabilir mi? |
 |---|---|---|
