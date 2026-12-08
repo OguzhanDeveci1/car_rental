@@ -36,8 +36,8 @@
 
 === [OK] personel_ist — kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | 50562
-  | NOTICE:  Kiralama #50562 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | NOTICE:  Kiralama #50568 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | 50568
 
 === [OK] personel_ist — Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL);
@@ -160,8 +160,8 @@
 
 === [OK] app_kullanici — CALL sp_kiralama_olustur (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | NOTICE:  Kiralama #50563 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
-  | 50563
+  | 50569
+  | NOTICE:  Kiralama #50569 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] app_kullanici — v_musteri_maskeli (beklenen: IZIN, desen: \*)
   SQL> SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;
@@ -193,8 +193,8 @@
 
 === [OK] app_kullanici — →personel_ist: kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | NOTICE:  Kiralama #50564 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
-  | 50564
+  | 50570
+  | NOTICE:  Kiralama #50570 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] app_kullanici — →personel_ist: Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;

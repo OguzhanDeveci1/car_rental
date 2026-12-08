@@ -1,6 +1,6 @@
 # Yetkilendirme, Maskeleme ve Row-Level Security
 
-Ders isteri 9. Kaynak: `sql/08_roller_yetkiler.sql` · Testler: `tests/yetki_testleri.sh` · Sonuçlar: `tests/sonuclar/yetki_ozet.md`, `tests/sonuclar/yetki_testleri.txt`
+Ders isteri 9 (ve 10: ön yüzün veritabanı yetkileriyle çalışması). Kaynak: `sql/08_roller_yetkiler.sql`, `sql/04_fonksiyonlar.sql` (`fn_oturum_personeli`), ön yüz `app/lib/db.ts` · Testler: `tests/yetki_testleri.sh` · Sonuçlar: `tests/sonuclar/yetki_ozet.md`, `tests/sonuclar/yetki_testleri.txt`
 
 ## 1. Roller
 
@@ -44,7 +44,7 @@ PostgreSQL'de `PUBLIC` sunucudaki bütün rolleri temsil eder ve varsayılan ola
 | `kiralama` | ALL (RLS: tümü) | S (RLS: kendi şubesi) | S(kiralama_id, toplam_ucret, ceza_tutari, durum, baslangic, bitis) (RLS: tümü) | S (RLS: tümü) |
 | `arac` | ALL (RLS: tümü) | S (RLS: kendi şubesi) | — | S (RLS: tümü) |
 | `odeme` | ALL | — | S | — |
-| `personel` | ALL | S(personel_id, sube_id, ad, soyad) | — | S(personel_id, sube_id, ad, soyad) |
+| `personel` | ALL | S(personel_id, sube_id, ad, soyad) | — | S(personel_id, sube_id, ad, soyad, db_kullanici) |
 | `model`, `marka`, `sube` | ALL | S | — | S |
 | `bakim` | ALL | S | — | S |
 
@@ -179,7 +179,50 @@ Kural: **Şube personeline açılan ve şubeye bağlı veri içeren her view `se
 
 ## 6. Ön yüz: `app_kullanici` + `SET LOCAL ROLE`
 
-Ön yüz veritabanına her zaman tek bir kullanıcıyla (`app_kullanici`) bağlanır. Giriş yapan demo kullanıcının yetkileri **her işlemde** veritabanında uygulanır:
+Ön yüz veritabanına her zaman tek bir kullanıcıyla (`app_kullanici`) bağlanır. Giriş yapan demo kullanıcının yetkileri **her işlemde** veritabanında uygulanır.
+
+### 6.1 Akış
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor K as Kullanıcı (tarayıcı)
+    participant P as Next.js proxy.ts
+    participant S as Sunucu bileşeni / Server Action
+    participant D as lib/db.ts · withRole()
+    participant PG as PostgreSQL
+
+    K->>P: İstek + imzalı oturum çerezi (httpOnly)
+    P->>P: HMAC-SHA256 imzasını ve süreyi doğrula
+    alt Çerez yok, süresi geçmiş ya da imza geçersiz
+        P-->>K: /giris sayfasına yönlendir
+    else Geçerli (örn. personel_ist)
+        P->>S: İsteği ilet
+        S->>D: withRole("personel_ist", sorgular)
+        D->>D: Ad sabit beyaz listede mi? (değilse hata)
+        D->>PG: BEGIN
+        D->>PG: SET LOCAL ROLE "personel_ist"
+        Note over PG: Bağlantı app_kullanici ile açık,<br/>işlem süresince yetkiler personel_ist'in
+        D->>PG: SELECT ... FROM v_aktif_kiralamalar (değerler $1, $2 ile)
+        PG->>PG: GRANT denetimi (yoksa 42501 permission denied)
+        PG->>PG: RLS: fn_aktif_kullanici_sube_id()<br/>current_setting('role') → personel_ist → şube 1
+        PG->>PG: Maskeleme: v_musteri_maskeli / fn_maskele_*
+        PG-->>D: Yalnızca şube 1'in satırları, maskeli müşteri bilgisi
+        D->>PG: COMMIT (hata olursa ROLLBACK)
+        Note over PG: SET LOCAL işlem bitince kendiliğinden geri alınır;<br/>havuzdaki bağlantı yeniden app_kullanici olur
+        D-->>S: Satırlar ve procedure NOTICE'ları
+        S-->>K: Sayfa; 42501 ise "Bu sayfaya erişim yetkiniz yok" ekranı
+    end
+```
+
+- **Bağlantı** her zaman `app_kullanici` ile açılır. Bağlantı bilgisi yalnızca sunucudadır, tarayıcıya hiç gitmez.
+- **Kimin adına** çalışılacağını imzalı oturum çerezi belirler. Rol adı SQL'e yalnızca sabit beyaz listedeki dört addan biri olarak ve `escapeIdentifier` ile tırnaklanarak eklenir: `SET` komutu parametre (`$1`) kabul etmez. Diğer tüm değerler parametrelidir.
+- **Ne yapılabileceğini** veritabanı belirler: GRANT, RLS ve maskeleme. Ön yüzdeki menü gizleme yalnızca kolaylıktır. Menüde olmayan bir sayfa adres çubuğundan açılırsa veritabanının 42501 hatası yakalanır ve gerçek hata mesajıyla birlikte "erişim yetkiniz yok" ekranı gösterilir (`app/components/ortak/yetki-yok.tsx`).
+- **Güvenlik gösterimi** (`/guvenlik-demo`) yönetici için başarılı olacak bir `INSERT` içerdiğinden bu denemeler `denemeOlarak()` ile çalışır: işlem **her zaman** `ROLLBACK` ile biter. Sequence'lar işleme bağlı olmadığı için yalnızca `kiralama_id` sayacı ilerler (kimlik numaralarında boşluk; veri değişmez).
+
+### 6.2 Veritabanı tarafı: `GRANT <demo kullanıcılar> TO app_kullanici`
+
+Her işlem şu kalıptadır:
 
 ```sql
 BEGIN;
@@ -188,7 +231,7 @@ SELECT … FROM v_aktif_kiralamalar;   -- yetki, maskeleme ve RLS personel_ist'e
 COMMIT;                        -- SET LOCAL işlem bitince kendiliğinden geri alınır
 ```
 
-Bunun için 08'de:
+`app_kullanici`'nin bu rollere geçebilmesi için 08'e (commit `28f7854`) şu üyelik eklendi:
 
 ```sql
 GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
@@ -201,6 +244,45 @@ GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
 - **Güven sınırı:** `app_kullanici` dört demo kullanıcının hepsine geçebilir. Yani kimin adına çalışılacağına ön yüzün oturum yönetimi (imzalı cookie) karar verir. Veritabanı, seçilen kullanıcının yetkilerini zorlar. Üretimde her personel kendi veritabanı kullanıcısıyla bağlanabilir ya da kimlik bir kimlik sağlayıcıdan doğrulanır.
 
 `app_kullanici` `SET ROLE` yapmadan sorgularsa (ön yüz bunu yapmaz) kendi yetkileriyle çalışır: view'ları okur, RLS ile tüm şubeleri görür, tablolara yazamaz, `musteri` ve `odeme`'ye erişemez.
+
+### 6.3 Kimlik düzeltmesi: SECURITY DEFINER içinde "kim çağırıyor?"
+
+Ön yüz eklenince RLS yardımcı fonksiyonu (`fn_aktif_kullanici_sube_id`, 08) ve procedure'lerin personeli bulan fonksiyonu (`fn_oturum_personeli`, 04) düzeltildi (commit `28f7854`).
+
+**Sorun.** İki fonksiyon da SECURITY DEFINER'dır, yani sahibinin (postgres) yetkisiyle çalışır. Böyle bir fonksiyonun içinde:
+
+| İfade | Değeri | Kullanılabilir mi? |
+|---|---|---|
+| `current_user` | Fonksiyonun **sahibi** (postgres) | Hayır: eşleşme hiç bulunmaz |
+| `session_user` | Bağlantıyı açan kullanıcı | Demo kullanıcı kendi adıyla bağlanırsa evet; ön yüzde her zaman `app_kullanici` |
+| `current_setting('role')` | `SET ROLE` ile geçilen rol (yoksa `none`) | Evet: SECURITY DEFINER içinde değişmez |
+
+İlk sürüm (`04b680f`) `session_user` kullanıyordu. Demo kullanıcılar psql'den kendi adlarıyla bağlandığında doğru çalışıyordu. Ön yüzde ise `session_user` her zaman `app_kullanici` olduğundan:
+
+- `fn_aktif_kullanici_sube_id()` NULL döndü: şube personeli RLS'li view'larda **hiç satır göremedi**.
+- `fn_oturum_personeli()` personeli bulamadı: procedure'lerdeki şube kontrolü (Kural 7) **devreye girmedi**. `personel_ist` ön yüzden Ankara'nın kiralamasını iade alabilirdi.
+
+**Çözüm.** İki fonksiyon da aynı kuralı kullanır:
+
+```sql
+-- 08: RLS yardımcı fonksiyonu (04'teki fn_oturum_personeli aynı WHERE'i kullanır)
+CREATE OR REPLACE FUNCTION fn_aktif_kullanici_sube_id() RETURNS INTEGER
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
+AS $$
+    SELECT p.sube_id FROM personel p
+    WHERE p.db_kullanici = COALESCE(NULLIF(current_setting('role'), 'none'), session_user::text);
+$$;
+```
+
+`SET ROLE` yapılmışsa o rol kullanılır (ön yüz yolu), yapılmamışsa oturumu açan kullanıcı (psql ile doğrudan bağlantı).
+
+**Neden kullanıcı adı parametre olarak alınmadı?** `fn_aktif_kullanici_sube_id(p_kullanici text)` biçimi değerlendirildi ve **bilerek reddedildi**:
+
+1. Fonksiyonu çağırabilen herkes başka bir kullanıcının adını verebilirdi. Örneğin `SELECT fn_aktif_kullanici_sube_id('personel_ank')` İstanbul personeline Ankara'nın şube numarasını verirdi. Politika `fn(current_user)` diye yazılsa bile fonksiyon dışarıdan istenen adla çağrılabilir kalırdı.
+2. Procedure'lerin kullanıcı adını parametre olarak alması kimliği çağıranın beyanına bırakırdı: procedure'ü çağırabilen herkes başka bir personel adına işlem yapabilirdi.
+3. `current_setting('role')` ise **taklit edilemez**. PostgreSQL `SET ROLE`'e (ve `set_config('role', …)`'a) yalnızca oturum kullanıcısının üyesi olduğu roller için izin verir. `app_kullanici` yalnızca dört demo kullanıcıya geçebilir; `personel_ist` ise `personel_ank`'e geçemez (test edildi).
+
+Kanıt: `tests/yetki_testleri.sh` içindeki ön yüz yolu testleri (`app_kullanici →personel_ist: Ankara kiralamasını iade` → RED, `personel_ist SET ROLE personel_ank` → RED) ve `/guvenlik-demo` sayfasının B bölümü (aynı sorgu: `personel_ist` → şube 1, `personel_ank` → şube 2).
 
 ## 7. Test sonuçları
 

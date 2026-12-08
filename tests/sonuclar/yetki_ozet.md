@@ -1,6 +1,6 @@
 # Yetki testleri — özet
 
-Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 19:14 · **55 / 55 OK**
+Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 20:18 · **55 / 55 OK**
 
 Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: `tests/sonuclar/yetki_testleri.txt`.
 
@@ -15,7 +15,7 @@ Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: 
 | `personel_ist` | personel: izinsiz kolon (db_kullanici) | RED | permission denied for table personel | OK |
 | `personel_ist` | odeme tablosu | RED | permission denied for table odeme | OK |
 | `personel_ist` | kiralama'ya doğrudan INSERT | RED | permission denied for table kiralama | OK |
-| `personel_ist` | kendi şubesinde kiralama (procedure) | IZIN | 50562 | OK |
+| `personel_ist` | kendi şubesinde kiralama (procedure) | IZIN | 50568 | OK |
 | `personel_ist` | Ankara aracını kiralama | RED | Personel yalnızca kendi şubesindeki araçları kiralayabilir: 06 JHH 666 plakalı araç başka bir şubeye a | OK |
 | `personel_ist` | başka personel adına kiralama | RED | Başka bir personel adına kiralama oluşturamazsınız. | OK |
 | `personel_ist` | Ankara kiralamasını RLS ile görme | IZIN | 0 | OK |
@@ -44,7 +44,7 @@ Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: 
 | `app_kullanici` | arac'ta doğrudan UPDATE | RED | permission denied for table arac | OK |
 | `app_kullanici` | odeme'den doğrudan DELETE | RED | permission denied for table odeme | OK |
 | `app_kullanici` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
-| `app_kullanici` | CALL sp_kiralama_olustur | IZIN | 50563 | OK |
+| `app_kullanici` | CALL sp_kiralama_olustur | IZIN | 50569 | OK |
 | `app_kullanici` | v_musteri_maskeli | IZIN | 394******22 | OK |
 | `app_kullanici` | v_aktif_kiralamalar: tüm şubeler | IZIN | subeler=1,2,3,4,5,6 kayit=120 | OK |
 | `app_kullanici` | personel_id'yi db_kullanici eşleşmesiyle bulma (ön yüz) | IZIN | 3 | OK |
@@ -52,7 +52,7 @@ Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: 
 | `app_kullanici` | →personel_ist: v_aktif_kiralamalar yalnızca şube 1 | IZIN | subeler=1 kayit=36 | OK |
 | `app_kullanici` | →personel_ank: v_aktif_kiralamalar yalnızca şube 2 | IZIN | subeler=2 kayit=22 | OK |
 | `app_kullanici` | →personel_ist: musteri tablosu | RED | permission denied for table musteri | OK |
-| `app_kullanici` | →personel_ist: kendi şubesinde kiralama (procedure) | IZIN | 50564 | OK |
+| `app_kullanici` | →personel_ist: kendi şubesinde kiralama (procedure) | IZIN | 50570 | OK |
 | `app_kullanici` | →personel_ist: Ankara aracını kiralama | RED | Personel yalnızca kendi şubesindeki araçları kiralayabilir: 06 JHH 666 plakalı araç başka bir şubeye a | OK |
 | `app_kullanici` | →personel_ist: başka personel adına kiralama | RED | Başka bir personel adına kiralama oluşturamazsınız. | OK |
 | `app_kullanici` | →personel_ist: Ankara kiralamasını iade | RED | Kiralama #49339 başka bir şubeye ait; yalnızca kendi şubenizin kiralamalarında işlem yapabilirsiniz. | OK |

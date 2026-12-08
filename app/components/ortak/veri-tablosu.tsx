@@ -65,6 +65,8 @@ export function VeriTablosu<T>({
   const [siralama, setSiralama] = useState<SortingState>(baslangicSiralama);
   const [arama, setArama] = useState("");
 
+  // Bilinen uyumsuzluk: bileşen yukarıdaki "use no memo" ile derleyici dışında.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const tablo = useReactTable({
     data: veri,
     columns: kolonlar,
