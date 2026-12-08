@@ -3,7 +3,10 @@ services:
     image: postgres:17
     container_name: arac_kiralama_db
     restart: unless-stopped
+    # Saat dilimi Türkiye: current_date ve timestamptz gösterimi yerel saate göre olur
+    command: ["postgres", "-c", "timezone=Europe/Istanbul", "-c", "log_timezone=Europe/Istanbul"]
     environment:
+      TZ: Europe/Istanbul
       POSTGRES_USER: ${POSTGRES_USER:?.env dosyasinda POSTGRES_USER tanimli olmali}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env dosyasinda POSTGRES_PASSWORD tanimli olmali}
       POSTGRES_DB: ${POSTGRES_DB:-arac_kiralama}
