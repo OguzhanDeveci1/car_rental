@@ -9,7 +9,7 @@ Bu belgede sistemin iş kuralları ve her kuralın veritabanında hangi mekanizm
 | **Procedure** | Kural başka tablolara bakmayı, o anki tarihi ya da o anki kullanıcıyı gerektiriyorsa ve birden fazla tabloya yazılıyorsa. |
 | **RLS** (Row Level Security) | Kural kimin hangi satırları görebileceğini belirliyorsa. |
 
-Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_kisitlar.sql`), fonksiyonlar (`04_fonksiyonlar.sql`), view'lar (`05_viewlar.sql`) ve procedure'ler (`06_procedurelar.sql`) yazılmıştır; RLS politikası adı (`pol_`) hâlâ **planlanan** addır. Procedure'lerin ayrıntıları: `procedureler.md`.
+Belgede geçen nesne adlarının hepsi SQL'e yazılmıştır: kısıtlar (`02_kisitlar.sql`), fonksiyonlar (`04_fonksiyonlar.sql`), view'lar (`05_viewlar.sql`), procedure'ler (`06_procedurelar.sql`) ve RLS politikaları (`08_roller_yetkiler.sql`). Ayrıntılar: `procedureler.md`, `yetkilendirme.md`.
 
 ## Özet tablo
 
@@ -21,7 +21,7 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
 | 4 | Kiralama süresi en az 1, en fazla 90 gündür. | Constraint (CHECK) | `chk_kiralama_sure` |
 | 5 | 7 gün ve üzeri kiralamada %10, 30 gün ve üzeri kiralamada %20 indirim uygulanır. | Fonksiyon | `fn_indirim_orani`, `fn_kiralama_ucreti` |
 | 6 | Geç iade cezası, geciken her gün için günlük ücretin %150'sidir. | Fonksiyon + Procedure | `fn_gecikme_cezasi`, `sp_arac_iade` |
-| 7 | Personel yalnızca kendi şubesindeki araçları kiralayabilir ve yalnızca kendi şubesinin kiralamalarını görür. | Procedure + RLS | `sp_kiralama_olustur`, `pol_kiralama_sube` |
+| 7 | Personel yalnızca kendi şubesindeki araçları kiralayabilir ve yalnızca kendi şubesinin kiralamalarını görür. | Procedure + RLS | `sp_kiralama_olustur`, `sp_arac_iade`, `sp_kiralama_iptal`, `pol_arac_sube_personeli`, `pol_kiralama_sube_personeli` |
 | 8 | İadede araç km'si azalamaz: `iade_km >= baslangic_km`. | Constraint (CHECK) + Procedure | `chk_kiralama_iade_km`, `sp_arac_iade` |
 | 9 | Her 10.000 km'de bir bakım gerekir. | View + Procedure | `v_bakimi_yaklasan_araclar`, `sp_arac_iade` |
 | 10 | Kiralama anındaki günlük ücret kiralama tablosuna kopyalanır. | Procedure (+ NOT NULL / CHECK) | `sp_kiralama_olustur`, `chk_kiralama_gunluk_ucret_pozitif` |
@@ -82,7 +82,7 @@ Belgede geçen nesne adları SQL'e yazıldıkça kesinleşir. Kısıtlar (`02_ki
 - **Yazma tarafı (procedure):** `sp_kiralama_olustur`, kiralamayı yapan personelin (`p_personel_id`) şubesi ile aracın şubesi aynı değilse kiralamayı reddeder. Oturumdaki kullanıcı `personel` rolündeyse yalnızca kendi adına işlem yapabilir. `sp_arac_iade` ve `sp_kiralama_iptal` de oturumdaki personelin şubesini kontrol eder; `yonetici` tüm şubelerde işlem yapabilir.
 - **Okuma tarafı (RLS):**
   - `kiralama` ve `arac` tablolarında RLS etkinleştirilir.
-  - `rol_sube_personeli` için tanımlanan politika, kullanıcının yalnızca kendi şubesindeki araçları ve bu araçlara ait kiralamaları görmesini sağlar.
+  - `rol_sube_personeli` için tanımlanan politikalar (`pol_arac_sube_personeli`, `pol_kiralama_sube_personeli`), kullanıcının yalnızca kendi şubesindeki araçları ve bu araçlara ait kiralamaları görmesini sağlar. Şube `fn_aktif_kullanici_sube_id()` ile bulunur (SECURITY DEFINER, `session_user`).
   - Bu sayede `personel_ist` Ankara şubesinin kiralamalarını hiçbir sorguyla göremez.
 - **Not:** RLS tablo sahibine ve süper kullanıcıya uygulanmaz. `SECURITY DEFINER` procedure'ler de tablo sahibinin yetkisiyle çalışır. Bu yüzden şube kontrolü procedure içinde ayrıca, açıkça yapılır.
 

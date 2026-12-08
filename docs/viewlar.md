@@ -221,12 +221,14 @@ Müsaitlik kuralı yalnızca bu fonksiyonda tanımlıdır; view onu yeniden yazm
   - Şube bazlı satır güvenliği temel tablolardaki RLS ile sağlanacaktır. RLS politikaları kullanıcı koşullarından önce uygulandığı için ayrıca bariyere gerek yoktur.
   - Bariyer koyulmaması, planlayıcının koşulları serbestçe içeri itmesine izin verir. Bu performans için daha iyidir.
 
-### security_invoker (08 adımı için not)
+### security_invoker (08'de uygulandı)
 
-PostgreSQL'de view'lar varsayılan olarak **sahibinin** yetkisiyle çalışır. Sahip süper kullanıcı olduğunda temel tablolardaki RLS politikaları atlanır. Bu nedenle `08_roller_yetkiler.sql` adımında iki yaklaşım birlikte kullanılacaktır:
+PostgreSQL'de view'lar varsayılan olarak **sahibinin** yetkisiyle çalışır. Sahip süper kullanıcı olduğunda temel tablolardaki RLS politikaları atlanır. Bu nedenle `08_roller_yetkiler.sql` iki yaklaşımı birlikte kullanır:
 
 - **Maskeli view'lar sahibin yetkisiyle kalır.** Personele `musteri` tablosunda hiç yetki vermeden maskeli veri sunulabilmesi bu sayede mümkündür.
-- **Şube bazlı süzülmesi gereken view'lar `security_invoker = true` yapılır.** Bunlar `v_aktif_kiralamalar`, `v_geciken_iadeler` ve `v_musait_araclar`'dır. Böylece RLS sorguyu çalıştıran kullanıcıya göre uygulanır.
+- **Şube bazlı süzülmesi gereken view'lar `security_invoker = true` yapıldı.** Bunlar `v_aktif_kiralamalar`, `v_geciken_iadeler`, `v_musait_araclar` ve `v_bakimi_yaklasan_araclar`'dır. Böylece RLS sorguyu çalıştıran kullanıcıya göre uygulanır.
+
+Ayrıntılar, karar tablosu ve testler (`security_invoker` kapatılınca `personel_ist`'in tüm şubeleri gördüğünün gösterimi) için bkz. `yetkilendirme.md`.
 
 **Müşteri bilgisi neden `v_musteri_maskeli` üzerinden alınıyor?** `v_aktif_kiralamalar`, `v_geciken_iadeler` ve `v_odeme_ozeti`, müşteri adını ve telefonunu `musteri` tablosundan değil `v_musteri_maskeli` view'ından alır. Bu bilinçli bir seçimdir:
 

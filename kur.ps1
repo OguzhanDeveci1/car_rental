@@ -69,6 +69,8 @@ if ($mode -eq 'docker') {
 } else {
     Stop-Kurulum "PSQL_MODE 'docker' ya da 'local' olmalı (şu an: $mode)."
 }
+# Demo kullanıcı şifresi (08). .env'de yoksa 08'deki geliştirme varsayılanı kullanılır.
+if ($cfg['DEMO_SIFRE']) { $psqlArgs += @('-v', "demo_sifre=$($cfg['DEMO_SIFRE'])") }
 
 # ---- 1) public şemasını sıfırla ----
 Write-Host "==> public şeması sıfırlanıyor ($db)" -ForegroundColor Cyan

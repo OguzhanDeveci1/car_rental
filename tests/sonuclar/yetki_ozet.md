@@ -1,0 +1,52 @@
+# Yetki testleri — özet
+
+Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 18:30 · **41 / 41 OK**
+
+Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: `tests/sonuclar/yetki_testleri.txt`.
+
+| Kullanıcı | Test | Beklenen | Gelen (ilk satır / hata) | Sonuç |
+|---|---|---|---|---|
+| `personel_ist` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
+| `personel_ist` | v_musteri_maskeli: maskeli veri | IZIN | 1\|394******22\|0535 *** 57 45\|f***1@example.com\|*** | OK |
+| `personel_ist` | v_aktif_kiralamalar: yalnızca İstanbul (şube 1) | IZIN | subeler=1 kayit=36 | OK |
+| `personel_ist` | v_musait_araclar: yalnızca şube 1 | IZIN | subeler=1 kayit=20 | OK |
+| `personel_ist` | kiralama tablosu (RLS): yalnızca şube 1 | IZIN | subeler=1 kayit=15069 | OK |
+| `personel_ist` | arac tablosu (RLS): yalnızca şube 1 | IZIN | subeler=1 kayit=60 | OK |
+| `personel_ist` | personel: izinsiz kolon (db_kullanici) | RED | permission denied for table personel | OK |
+| `personel_ist` | odeme tablosu | RED | permission denied for table odeme | OK |
+| `personel_ist` | kiralama'ya doğrudan INSERT | RED | permission denied for table kiralama | OK |
+| `personel_ist` | kendi şubesinde kiralama (procedure) | IZIN | 50562 | OK |
+| `personel_ist` | Ankara aracını kiralama | RED | Personel yalnızca kendi şubesindeki araçları kiralayabilir: 06 JHH 666 plakalı araç başka bir şubeye a | OK |
+| `personel_ist` | başka personel adına kiralama | RED | Başka bir personel adına kiralama oluşturamazsınız. | OK |
+| `personel_ist` | Ankara kiralamasını RLS ile görme | IZIN | 0 | OK |
+| `personel_ist` | Ankara kiralamasını iade (procedure RLS'i atlar, kendi kontrolü reddeder) | RED | Kiralama #49339 başka bir şubeye ait; yalnızca kendi şubenizin kiralamalarında işlem yapabilirsiniz. | OK |
+| `personel_ank` | v_aktif_kiralamalar: yalnızca Ankara (şube 2) | IZIN | subeler=2 kayit=22 | OK |
+| `personel_ank` | kiralama tablosu (RLS): yalnızca şube 2 | IZIN | subeler=2 kayit=10151 | OK |
+| `personel_ank` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
+| `personel_ank` | Ankara kiralamasını görme | IZIN | 1 | OK |
+| `muhasebe1` | odeme tablosu | IZIN | odeme=66893 toplam=311543826.00 | OK |
+| `muhasebe1` | v_odeme_ozeti | IZIN | 1\|İzmir Alsancak Şubesi\|490.00\|490.00\|0.00 | OK |
+| `muhasebe1` | mv_sube_aylik_gelir | IZIN | 222 | OK |
+| `muhasebe1` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
+| `muhasebe1` | v_musteri_maskeli (yetki yok) | RED | permission denied for view v_musteri_maskeli | OK |
+| `muhasebe1` | fn_maskele_tc (yetki yok; v_odeme_ozeti'ye gerekmiyor) | RED | permission denied for function fn_maskele_tc | OK |
+| `muhasebe1` | kiralama: izinli kolonlar, tüm şubeler | IZIN | kayit=50561 toplam=321576411.00 | OK |
+| `muhasebe1` | kiralama: izinsiz kolon (musteri_id) | RED | permission denied for table kiralama | OK |
+| `muhasebe1` | kiralama: SELECT * | RED | permission denied for table kiralama | OK |
+| `muhasebe1` | v_aktif_kiralamalar (yetki yok) | RED | permission denied for view v_aktif_kiralamalar | OK |
+| `muhasebe1` | kiralama procedure'ü (yetki yok) | RED | permission denied for procedure sp_kiralama_olustur | OK |
+| `yonetici1` | musteri: ham TC no görünür | IZIN | 39482092722\|0535 989 57 45\|fatma.simsek1@example.com | OK |
+| `yonetici1` | v_aktif_kiralamalar: tüm şubeler | IZIN | subeler=1,2,3,4,5,6 kayit=120 | OK |
+| `yonetici1` | kiralama: tüm kayıtlar | IZIN | 50561 | OK |
+| `yonetici1` | REFRESH MATERIALIZED VIEW CONCURRENTLY (PG17 MAINTAIN) | IZIN | tamam | OK |
+| `yonetici1` | Ankara kiralamasını iade (yönetici tüm şubeler) | IZIN | iade=tamam | OK |
+| `app_kullanici` | kiralama'ya doğrudan INSERT | RED | permission denied for table kiralama | OK |
+| `app_kullanici` | arac'ta doğrudan UPDATE | RED | permission denied for table arac | OK |
+| `app_kullanici` | odeme'den doğrudan DELETE | RED | permission denied for table odeme | OK |
+| `app_kullanici` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
+| `app_kullanici` | CALL sp_kiralama_olustur | IZIN | 50563 | OK |
+| `app_kullanici` | v_musteri_maskeli | IZIN | 394******22 | OK |
+| `app_kullanici` | v_aktif_kiralamalar: tüm şubeler | IZIN | subeler=1,2,3,4,5,6 kayit=120 | OK |
+
+**Gösterim:** `v_aktif_kiralamalar` için security_invoker kapatıldığında (sahibinin yetkisiyle çalışan view)
+personel_ist'in gördüğü şubeler: `1,2,3,4,5,6` — view sahibi süper kullanıcı olduğu için RLS atlanır.

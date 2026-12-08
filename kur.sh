@@ -81,6 +81,10 @@ else
   echo "HATA: PSQL_MODE 'docker' ya da 'local' olmalı (şu an: $MODE)." >&2
   exit 1
 fi
+# Demo kullanıcı şifresi (08). .env'de yoksa 08'deki geliştirme varsayılanı kullanılır.
+if [[ -n "${DEMO_SIFRE:-}" ]]; then
+  psql_cmd+=(-v "demo_sifre=$DEMO_SIFRE")
+fi
 
 # ---- 1) public şemasını sıfırla ----
 echo "==> public şeması sıfırlanıyor ($DB)"
