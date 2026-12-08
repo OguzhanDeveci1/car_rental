@@ -78,11 +78,11 @@ Belgede geçen nesne adlarının hepsi SQL'e yazılmıştır: kısıtlar (`02_ki
 
 ### Kural 7 — Personelin şube sınırı
 
-- **Kimlik:** Bağlanan veritabanı kullanıcısının personel kaydı `personel.db_kullanici` eşleşmesiyle bulunur. RLS politikalarında `current_user` kullanılır. SECURITY DEFINER procedure'lerin içinde ise `current_user` procedure'ün sahibi olduğundan `session_user` kullanılır (`fn_oturum_personeli()`).
+- **Kimlik:** İşlemi yapan veritabanı kullanıcısının personel kaydı `personel.db_kullanici` eşleşmesiyle bulunur. İşlemi yapan kullanıcı, `SET ROLE` yapılmışsa o roldür (ön yüz böyle çalışır), yapılmamışsa `session_user`'dır. SECURITY DEFINER nesnelerin içinde `current_user` sahibi gösterdiği için kullanılmaz. Bu kural `fn_oturum_personeli()` ve `fn_aktif_kullanici_sube_id()` içinde uygulanır.
 - **Yazma tarafı (procedure):** `sp_kiralama_olustur`, kiralamayı yapan personelin (`p_personel_id`) şubesi ile aracın şubesi aynı değilse kiralamayı reddeder. Oturumdaki kullanıcı `personel` rolündeyse yalnızca kendi adına işlem yapabilir. `sp_arac_iade` ve `sp_kiralama_iptal` de oturumdaki personelin şubesini kontrol eder; `yonetici` tüm şubelerde işlem yapabilir.
 - **Okuma tarafı (RLS):**
   - `kiralama` ve `arac` tablolarında RLS etkinleştirilir.
-  - `rol_sube_personeli` için tanımlanan politikalar (`pol_arac_sube_personeli`, `pol_kiralama_sube_personeli`), kullanıcının yalnızca kendi şubesindeki araçları ve bu araçlara ait kiralamaları görmesini sağlar. Şube `fn_aktif_kullanici_sube_id()` ile bulunur (SECURITY DEFINER, `session_user`).
+  - `rol_sube_personeli` için tanımlanan politikalar (`pol_arac_sube_personeli`, `pol_kiralama_sube_personeli`), kullanıcının yalnızca kendi şubesindeki araçları ve bu araçlara ait kiralamaları görmesini sağlar. Şube `fn_aktif_kullanici_sube_id()` ile bulunur (SECURITY DEFINER; SET ROLE değeri, yoksa `session_user`).
   - Bu sayede `personel_ist` Ankara şubesinin kiralamalarını hiçbir sorguyla göremez.
 - **Not:** RLS tablo sahibine ve süper kullanıcıya uygulanmaz. `SECURITY DEFINER` procedure'ler de tablo sahibinin yetkisiyle çalışır. Bu yüzden şube kontrolü procedure içinde ayrıca, açıkça yapılır.
 

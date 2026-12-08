@@ -92,7 +92,26 @@ SET client_min_messages = warning;
 GRANT rol_yonetici       TO yonetici1;
 GRANT rol_sube_personeli TO personel_ist, personel_ank;
 GRANT rol_muhasebe       TO muhasebe1;
--- app_kullanici hiçbir grup rolüne üye değildir; yetkileri doğrudan verilir.
+-- app_kullanici hiçbir grup rolünün yetkisini miras almaz; kendi yetkileri
+-- aşağıda doğrudan verilir.
+
+-- Ön yüz için: app_kullanici, giriş yapan demo kullanıcıya her işlemde
+-- SET LOCAL ROLE ile geçer. Böylece yetki, maskeleme ve RLS ön yüzde değil
+-- veritabanında, o kullanıcının yetkileriyle uygulanır.
+--   SET TRUE     : SET ROLE ile bu kullanıcılara geçebilir.
+--   INHERIT FALSE: Bu kullanıcıların yetkilerini MİRAS ALMAZ. Düz
+--                  "GRANT yonetici1 TO app_kullanici" yazılsaydı (INHERIT
+--                  varsayılan olarak açık) app_kullanici, SET ROLE yapmadan
+--                  da rol_yonetici'nin bütün yetkilerine sahip olurdu ve
+--                  "tablolara yazamaz" kuralı delinirdi. RLS politikalarındaki
+--                  TO rol_... eşleşmesi de miras alınan yetkiye bakar; bu
+--                  yüzden app_kullanici kendi adına yönetici politikalarından
+--                  yararlanamaz.
+--   ADMIN FALSE  : Bu üyeliği başkasına veremez (varsayılan).
+-- (WITH INHERIT/SET seçenekleri PostgreSQL 16+; tekrar verilince seçenekler
+-- güncellenir.)
+GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
+    WITH INHERIT FALSE, SET TRUE;
 
 
 -- =============================================================
@@ -117,20 +136,33 @@ GRANT USAGE ON SCHEMA public TO rol_yonetici, rol_sube_personeli, rol_muhasebe, 
 
 -- =============================================================
 -- 3) fn_aktif_kullanici_sube_id() — RLS yardımcı fonksiyonu
--- Ne yapar   : Bağlanan kullanıcının personel kaydındaki sube_id'yi
+-- Ne yapar   : İşlemi yapan kullanıcının personel kaydındaki sube_id'yi
 --              döndürür (personel.db_kullanici eşleşmesi). Personel değilse NULL.
+--              İşlemi yapan kullanıcı, 04'teki fn_oturum_personeli() ile aynı
+--              kuralla bulunur: SET ROLE yapılmışsa o rol, yoksa session_user.
 -- Neden SECURITY DEFINER: Şube personelinin personel tablosunda sube_id ve
 --              db_kullanici kolonlarına yetkisi yoktur. Fonksiyon sahibinin
 --              yetkisiyle okur ve yalnızca tek bir sayı döndürür.
 --              Ayrıca personel tablosunda RLS olsaydı politika içinden
 --              sorgulanınca sonsuz döngü riskini de ortadan kaldırırdı.
--- Neden session_user: SECURITY DEFINER bir fonksiyonun içinde
---              current_user, fonksiyonun SAHİBİDİR (postgres), çağıran değil.
---              current_user kullanılsaydı eşleşme hiç bulunamazdı. session_user
---              oturumu açan kullanıcıdır; demo kullanıcılar kendi adlarıyla
---              bağlandığı için bu, politikayı çalıştıran kullanıcıdır.
---              (SET ROLE ile rol değiştiren bir süper kullanıcı için NULL
---              döner ve politika hiçbir satır göstermez: güvenli tarafta kalır.)
+-- Neden içeride current_user değil: SECURITY DEFINER bir fonksiyonun
+--              içinde current_user, fonksiyonun SAHİBİDİR (postgres), çağıran
+--              değil; eşleşme hiç bulunamazdı.
+-- Neden SET ROLE değeri: Ön yüz app_kullanici ile bağlanıp SET LOCAL ROLE
+--              personel_ist yapar; session_user app_kullanici kalır. Yalnızca
+--              session_user'a bakılsaydı personel_ist ön yüzde hiçbir satır
+--              göremezdi. current_setting('role') SECURITY DEFINER içinde
+--              değişmez ve taklit edilemez (SET ROLE ve set_config('role')
+--              yalnızca geçilebilecek roller için çalışır).
+-- Neden parametre almıyor: fn_aktif_kullanici_sube_id(current_user) biçimi
+--              politikada da doğru çalışırdı (politika ifadesi sorgulayanın
+--              bağlamında hesaplanır). Ama (1) aynı fonksiyonu çağırabilen
+--              herkes, istediği kullanıcının şubesini sorgulayabilirdi;
+--              (2) SECURITY DEFINER procedure'ler kullanıcıyı parametreyle
+--              alamaz (içlerinde current_user sahiptir), onlar için 04'teki
+--              kural zaten gerekiyordu. Tek kural iki yerde de kullanılır.
+--              Kullanıcı yoksa ya da personel değilse NULL döner; politika
+--              hiçbir satır göstermez (güvenli taraf).
 -- Güvenlik   : SET search_path = public, pg_temp (06'daki gerekçe).
 -- Volatility : STABLE — tek sorgu içinde sonuç değişmez; planlayıcı sorgu
 --              başına bir kez hesaplayabilir.
@@ -143,11 +175,14 @@ STABLE
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
-    SELECT p.sube_id FROM personel p WHERE p.db_kullanici = session_user;
+    SELECT p.sube_id
+    FROM personel p
+    WHERE p.db_kullanici = COALESCE(NULLIF(current_setting('role'), 'none'),
+                                    session_user::text);
 $$;
 
 COMMENT ON FUNCTION fn_aktif_kullanici_sube_id() IS
-'Kural 7 / RLS: bağlanan kullanıcının (session_user) personel kaydındaki şube; personel değilse NULL. SECURITY DEFINER, STABLE, search_path sabit.';
+'Kural 7 / RLS: işlemi yapan kullanıcının (SET ROLE ile seçilen rol, yoksa session_user) personel kaydındaki şube; personel değilse NULL. SECURITY DEFINER, STABLE, search_path sabit.';
 
 
 -- =============================================================

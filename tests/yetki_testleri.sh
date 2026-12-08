@@ -191,6 +191,38 @@ kontrol app_kullanici "CALL sp_kiralama_olustur" IZIN '^[0-9]+$' \
   "BEGIN; CALL sp_kiralama_olustur($IST_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL); ROLLBACK;"
 kontrol app_kullanici "v_musteri_maskeli" IZIN '\*' "SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;"
 kontrol app_kullanici "v_aktif_kiralamalar: tüm şubeler" IZIN '^subeler=1,2,3,4,5,6 ' "$(subeler v_aktif_kiralamalar)"
+kontrol app_kullanici "SET ROLE postgres (izinsiz rol)" RED 'permission denied to set role "postgres"' \
+  "SET ROLE postgres;"
+
+# ---------------- Ön yüz yolu: app_kullanici + SET LOCAL ROLE <demo kullanıcı> ----------------
+# Ön yüz her işlemde BEGIN; SET LOCAL ROLE <kullanıcı>; ... ; COMMIT yapar.
+# session_user app_kullanici kalır; RLS ve procedure'ler kullanıcıyı SET ROLE
+# değerinden bulmalıdır (fn_aktif_kullanici_sube_id, fn_oturum_personeli).
+rol() { echo "BEGIN; SET LOCAL ROLE $1; $2 ROLLBACK;"; }
+kontrol app_kullanici "→personel_ist: v_aktif_kiralamalar yalnızca şube 1" IZIN '^subeler=1 kayit=[1-9]' \
+  "$(rol personel_ist "$(subeler v_aktif_kiralamalar)")"
+kontrol app_kullanici "→personel_ank: v_aktif_kiralamalar yalnızca şube 2" IZIN '^subeler=2 kayit=[1-9]' \
+  "$(rol personel_ank "$(subeler v_aktif_kiralamalar)")"
+kontrol app_kullanici "→personel_ist: musteri tablosu" RED "permission denied for table musteri" \
+  "$(rol personel_ist "SELECT * FROM musteri LIMIT 1;")"
+kontrol app_kullanici "→personel_ist: kendi şubesinde kiralama (procedure)" IZIN '^[0-9]+$' \
+  "$(rol personel_ist "CALL sp_kiralama_olustur($IST_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL);")"
+kontrol app_kullanici "→personel_ist: Ankara aracını kiralama" RED "kendi şubesindeki araçları" \
+  "$(rol personel_ist "CALL sp_kiralama_olustur($ANK_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL);")"
+kontrol app_kullanici "→personel_ist: başka personel adına kiralama" RED "Başka bir personel adına" \
+  "$(rol personel_ist "CALL sp_kiralama_olustur($ANK_ARAC, $MUSTERI, $PERSONEL_ANK, current_date, current_date + 3, NULL);")"
+kontrol app_kullanici "→personel_ist: Ankara kiralamasını iade" RED "başka bir şubeye ait" \
+  "$(rol personel_ist "CALL sp_arac_iade($ANK_KIRALAMA, $ANK_KM, 'nakit');")"
+kontrol app_kullanici "→muhasebe1: v_aktif_kiralamalar (yetki yok)" RED "permission denied for view v_aktif_kiralamalar" \
+  "$(rol muhasebe1 "SELECT count(*) FROM v_aktif_kiralamalar;")"
+kontrol app_kullanici "→muhasebe1: kiralama procedure'ü (yetki yok)" RED "permission denied for procedure sp_kiralama_olustur" \
+  "$(rol muhasebe1 "CALL sp_kiralama_olustur($IST_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL);")"
+kontrol app_kullanici "→yonetici1: musteri ham TC no" IZIN '^[1-9][0-9]{10}$' \
+  "$(rol yonetici1 "SELECT tc_no FROM musteri LIMIT 1;")"
+kontrol app_kullanici "→yonetici1: Ankara kiralamasını iade" IZIN '^iade=tamam$' \
+  "$(rol yonetici1 "CALL sp_arac_iade($ANK_KIRALAMA, $ANK_KM, 'nakit'); SELECT 'iade=tamam';")"
+kontrol personel_ist "SET ROLE personel_ank (başka kullanıcıya geçiş)" RED 'permission denied to set role "personel_ank"' \
+  "SET ROLE personel_ank;"
 
 # ---------------- Yapılandırma kontrolleri (kurulum kullanıcısıyla) ----------------
 {

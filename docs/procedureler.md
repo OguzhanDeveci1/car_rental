@@ -23,7 +23,7 @@ Personel ve uygulama rolü (08) tablolara doğrudan yazamayacak; işlemleri yaln
 - **search_path saldırısı:** Çağıran, kendi şemasına aynı adlı bir tablo ya da fonksiyon koyarak procedure'ün başka bir nesneyi kullanmasını sağlayabilir. Önlem olarak her procedure'de `SET search_path = public, pg_temp` vardır. `pg_temp` en sondadır, yani geçici nesneler public'tekilerin önüne geçemez.
 - **Herkesin çalıştırması:** Yeni bir procedure'ün EXECUTE yetkisi varsayılan olarak `PUBLIC`'e verilir. 06'nın sonunda bu yetki `REVOKE` ile geri alınır; 08'de yalnızca ilgili rollere verilecek.
 - **RLS uygulanmaz:** Procedure sahibin yetkisiyle çalıştığı için 08'deki RLS politikaları procedure içinde devreye girmez. Bu yüzden şube kontrolü (Kural 7) procedure'lerin içinde ayrıca ve açıkça yapılır.
-- **Kimlik:** SECURITY DEFINER procedure içinde `current_user` procedure'ün sahibidir. Çağıran personel bu yüzden `session_user` ile bulunur (`fn_oturum_personeli()`, 04). Test ederken bu nedenle `SET ROLE` değil `SET SESSION AUTHORIZATION` kullanılmalıdır.
+- **Kimlik:** SECURITY DEFINER procedure içinde `current_user` procedure'ün sahibidir. Çağıran personel bu yüzden `fn_oturum_personeli()` (04) ile bulunur: `SET ROLE` yapılmışsa o rol (ön yüz `app_kullanici` ile bağlanıp `SET LOCAL ROLE` yapar), yoksa `session_user`. Ayrıntı: `yetkilendirme.md` bölüm 5–6.
 
 ### Kimlik ve şube kontrolü (Kural 7)
 

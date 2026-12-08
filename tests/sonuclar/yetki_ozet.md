@@ -1,6 +1,6 @@
 # Yetki testleri — özet
 
-Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 18:30 · **41 / 41 OK**
+Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 18:51 · **54 / 54 OK**
 
 Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: `tests/sonuclar/yetki_testleri.txt`.
 
@@ -47,6 +47,19 @@ Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: 
 | `app_kullanici` | CALL sp_kiralama_olustur | IZIN | 50563 | OK |
 | `app_kullanici` | v_musteri_maskeli | IZIN | 394******22 | OK |
 | `app_kullanici` | v_aktif_kiralamalar: tüm şubeler | IZIN | subeler=1,2,3,4,5,6 kayit=120 | OK |
+| `app_kullanici` | SET ROLE postgres (izinsiz rol) | RED | permission denied to set role "postgres" | OK |
+| `app_kullanici` | →personel_ist: v_aktif_kiralamalar yalnızca şube 1 | IZIN | subeler=1 kayit=36 | OK |
+| `app_kullanici` | →personel_ank: v_aktif_kiralamalar yalnızca şube 2 | IZIN | subeler=2 kayit=22 | OK |
+| `app_kullanici` | →personel_ist: musteri tablosu | RED | permission denied for table musteri | OK |
+| `app_kullanici` | →personel_ist: kendi şubesinde kiralama (procedure) | IZIN | 50564 | OK |
+| `app_kullanici` | →personel_ist: Ankara aracını kiralama | RED | Personel yalnızca kendi şubesindeki araçları kiralayabilir: 06 JHH 666 plakalı araç başka bir şubeye a | OK |
+| `app_kullanici` | →personel_ist: başka personel adına kiralama | RED | Başka bir personel adına kiralama oluşturamazsınız. | OK |
+| `app_kullanici` | →personel_ist: Ankara kiralamasını iade | RED | Kiralama #49339 başka bir şubeye ait; yalnızca kendi şubenizin kiralamalarında işlem yapabilirsiniz. | OK |
+| `app_kullanici` | →muhasebe1: v_aktif_kiralamalar (yetki yok) | RED | permission denied for view v_aktif_kiralamalar | OK |
+| `app_kullanici` | →muhasebe1: kiralama procedure'ü (yetki yok) | RED | permission denied for procedure sp_kiralama_olustur | OK |
+| `app_kullanici` | →yonetici1: musteri ham TC no | IZIN | 39482092722 | OK |
+| `app_kullanici` | →yonetici1: Ankara kiralamasını iade | IZIN | iade=tamam | OK |
+| `personel_ist` | SET ROLE personel_ank (başka kullanıcıya geçiş) | RED | permission denied to set role "personel_ank" | OK |
 
 **Gösterim:** `v_aktif_kiralamalar` için security_invoker kapatıldığında (sahibinin yetkisiyle çalışan view)
 personel_ist'in gördüğü şubeler: `1,2,3,4,5,6` — view sahibi süper kullanıcı olduğu için RLS atlanır.

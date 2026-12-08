@@ -140,13 +140,19 @@ PostgreSQL'de **yerleşik dinamik veri maskeleme yoktur**. SQL Server'daki "Dyna
 ```sql
 CREATE FUNCTION fn_aktif_kullanici_sube_id() RETURNS INTEGER
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
-AS $$ SELECT p.sube_id FROM personel p WHERE p.db_kullanici = session_user; $$;
+AS $$
+    SELECT p.sube_id FROM personel p
+    WHERE p.db_kullanici = COALESCE(NULLIF(current_setting('role'), 'none'), session_user::text);
+$$;
 ```
 
 - **SECURITY DEFINER:** Şube personelinin `personel.sube_id` ve `db_kullanici` kolonlarına yetkisi yoktur. Fonksiyon bunları sahibin yetkisiyle okur ve yalnızca tek bir sayı döndürür.
 - **STABLE:** Sonuç sorgu içinde değişmez.
 - **`SET search_path`:** search_path saldırısına karşı (06'daki gerekçe).
-- **`current_user` değil `session_user`:** SECURITY DEFINER bir fonksiyonun içinde `current_user` fonksiyonun **sahibidir** (postgres), çağıran kullanıcı değildir. `current_user` ile eşleşme hiç bulunamazdı. `session_user` oturumu açan kullanıcıdır; demo kullanıcılar kendi adlarıyla bağlandığı için politikayı çalıştıran kişidir. Bir süper kullanıcı `SET ROLE personel_ist` yaparsa fonksiyon NULL döner ve politika hiçbir satır göstermez. Hata güvenli tarafta kalır. Test için `SET ROLE` yerine `SET SESSION AUTHORIZATION` kullanılmalıdır.
+- **İçeride neden `current_user` yok:** SECURITY DEFINER bir fonksiyonun içinde `current_user` fonksiyonun **sahibidir** (postgres), çağıran kullanıcı değildir. `current_user` ile eşleşme hiç bulunamazdı.
+- **İşlemi yapan kullanıcı nasıl bulunur:** Oturumda `SET ROLE` yapılmışsa o rol (`current_setting('role')`), yapılmamışsa oturumu açan kullanıcı (`session_user`). Demo kullanıcı psql'den kendi adıyla bağlanınca `session_user` kullanılır. Ön yüz `app_kullanici` ile bağlanıp `SET LOCAL ROLE personel_ist` yapınca o rol kullanılır (bkz. bölüm 6). `role` ayarı SECURITY DEFINER içinde değişmez ve **taklit edilemez**: PostgreSQL `SET ROLE`'e (ve `set_config('role', …)`'a) yalnızca oturum kullanıcısının geçebileceği roller için izin verir. Test: `personel_ist` → `SET ROLE personel_ank` reddedilir.
+- **Neden parametre almıyor:** `fn_aktif_kullanici_sube_id(current_user)` biçimi politikada da doğru çalışırdı. Ama fonksiyonu çağırabilen herkes istediği kullanıcının şubesini sorgulayabilirdi. Ayrıca SECURITY DEFINER procedure'ler kullanıcıyı bu yolla alamaz, çünkü içlerinde `current_user` sahiptir. 04'teki `fn_oturum_personeli()` aynı kuralı kullanır; tek kural iki yerde geçerlidir.
+- Kullanıcı bir personel değilse fonksiyon NULL döner ve politika hiçbir satır göstermez. Hata güvenli tarafta kalır.
 
 ### View'lar ve RLS: `security_invoker`
 
@@ -171,20 +177,36 @@ Kural: **Şube personeline açılan ve şubeye bağlı veri içeren her view `se
 - Ankara aracını kiralama ve başka bir personel adına kiralama denemeleri de procedure içinde reddediliyor.
 - `yonetici1` aynı iadeyi yapabiliyor.
 
-## 6. `app_kullanici` ve şube sınırı
+## 6. Ön yüz: `app_kullanici` + `SET LOCAL ROLE`
 
-Ön yüz tek bir veritabanı kullanıcısıyla (`app_kullanici`) bağlanır, ve bu kullanıcı bir personel değildir. RLS politikası bu yüzden uygulamaya **tüm şubeleri** gösterir. Şube sınırı bu durumda iki yerde korunur:
+Ön yüz veritabanına her zaman tek bir kullanıcıyla (`app_kullanici`) bağlanır. Giriş yapan demo kullanıcının yetkileri **her işlemde** veritabanında uygulanır:
 
-- **Yazma:** Procedure'ler `p_personel_id` ile bildirilen personelin şubesini kontrol eder. Ankara aracı İstanbul personeli adına kiralanamaz.
-- **Okuma:** Ön yüz, oturum açmış personelin şubesine göre süzer.
+```sql
+BEGIN;
+SET LOCAL ROLE personel_ist;   -- rol adı ön yüzde sabit beyaz listeden gelir
+SELECT … FROM v_aktif_kiralamalar;   -- yetki, maskeleme ve RLS personel_ist'e göre
+COMMIT;                        -- SET LOCAL işlem bitince kendiliğinden geri alınır
+```
 
-Daha sıkı bir alternatif, okumada da veritabanının şube sınırını zorlamasıdır. Bunun için ya her personel ön yüzden kendi veritabanı kullanıcısıyla bağlanır, ya da `app_kullanici` personel rollerine üye yapılıp istek başına `SET ROLE` uygulanır. Bu projede ön yüz kullanıcıya ait olduğu için basit model seçildi.
+Bunun için 08'de:
+
+```sql
+GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
+    WITH INHERIT FALSE, SET TRUE;
+```
+
+- **`SET TRUE`:** `app_kullanici` bu kullanıcılara `SET ROLE` ile geçebilir. Başka bir role (örn. `postgres`) geçemez; bu da test edildi.
+- **`INHERIT FALSE`:** Bu en önemli ayrıntıdır. Düz `GRANT yonetici1 TO app_kullanici` yazılsaydı üyelik varsayılan olarak yetkileri miras alırdı. O durumda `app_kullanici`, `SET ROLE` yapmadan da `rol_yonetici`'nin bütün yetkilerine (tüm tablolara yazma, `musteri` ham veri) sahip olurdu. Yetkiler miras alınmadığı için `app_kullanici` kendi adına hâlâ hiçbir tabloya yazamaz. RLS politikalarındaki `TO rol_…` eşleşmesi de miras alınan yetkiye bakar.
+- **Kimlik:** `session_user` her zaman `app_kullanici`'dir. RLS (`fn_aktif_kullanici_sube_id`) ve procedure'ler (`fn_oturum_personeli`) işlemi yapan kullanıcıyı `SET ROLE` değerinden bulur (bölüm 5). Bu düzeltme yapılmadan önce procedure'ler ön yüzden gelen çağrıda personeli bulamıyor ve şube kontrolünü atlıyordu: `personel_ist` ön yüzden Ankara'nın kiralamasını iade alabilirdi. Testlerde `→personel_ist: Ankara kiralamasını iade` satırı bunu doğrular.
+- **Güven sınırı:** `app_kullanici` dört demo kullanıcının hepsine geçebilir. Yani kimin adına çalışılacağına ön yüzün oturum yönetimi (imzalı cookie) karar verir. Veritabanı, seçilen kullanıcının yetkilerini zorlar. Üretimde her personel kendi veritabanı kullanıcısıyla bağlanabilir ya da kimlik bir kimlik sağlayıcıdan doğrulanır.
+
+`app_kullanici` `SET ROLE` yapmadan sorgularsa (ön yüz bunu yapmaz) kendi yetkileriyle çalışır: view'ları okur, RLS ile tüm şubeleri görür, tablolara yazamaz, `musteri` ve `odeme`'ye erişemez.
 
 ## 7. Test sonuçları
 
 `tests/yetki_testleri.sh` her kullanıcıyla **şifre ile** bağlanır. Docker modunda bağlantı container'ın ağ adresi üzerinden yapılır; orada `scram-sha-256` doğrulaması geçerlidir. Yanlış şifreyle bağlantının reddedildiği ayrıca elle denendi (betikte yok). Yazma denemeleri `BEGIN … ROLLBACK` içindedir.
 
-**Sonuç: 41 / 41 OK.** Tam tablo `tests/sonuclar/yetki_ozet.md` dosyasında. Öne çıkanlar:
+**Sonuç: 54 / 54 OK.** (Ön yüz yolu, yani `app_kullanici` + `SET LOCAL ROLE`, için 13 test dahil.) Tam tablo `tests/sonuclar/yetki_ozet.md` dosyasında. Öne çıkanlar:
 
 | Kullanıcı | Test | Beklenen | Gelen |
 |---|---|---|---|

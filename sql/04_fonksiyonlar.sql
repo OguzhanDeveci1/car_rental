@@ -266,16 +266,24 @@ COMMENT ON FUNCTION fn_gecikme_cezasi(INTEGER, DATE) IS
 
 -- -------------------------------------------------------------
 -- fn_oturum_personeli() → personel
--- Ne yapar   : Veritabanına bağlanan kullanıcının personel kaydını
---              döndürür (personel.db_kullanici = session_user). Bağlanan
---              kullanıcı bir personel değilse (postgres, app_kullanici)
+-- Ne yapar   : İşlemi yapan kullanıcının personel kaydını döndürür.
+--              İşlemi yapan kullanıcı:
+--                - oturumda SET ROLE yapılmışsa o rol (current_setting('role')),
+--                - yapılmamışsa oturumu açan kullanıcı (session_user).
+--              Bu kullanıcı bir personel değilse (postgres, app_kullanici)
 --              bütün alanları NULL olan bir satır döner.
--- Neden session_user: 06'daki procedure'ler SECURITY DEFINER'dır. Böyle
---              bir procedure'ün içinde current_user, procedure'ü çağıran
---              kişi değil procedure'ün sahibidir. session_user ise
---              oturumu açan kullanıcıdır ve procedure içinde değişmez.
---              (Test ederken SET ROLE session_user'ı değiştirmez;
---              SET SESSION AUTHORIZATION kullanılmalıdır.)
+-- Neden current_user değil: 06'daki procedure'ler SECURITY DEFINER'dır.
+--              Böyle bir procedure'ün içinde current_user, çağıran kişi
+--              değil procedure'ün sahibidir.
+-- Neden SET ROLE değeri: Ön yüz veritabanına hep app_kullanici ile bağlanır
+--              ve giriş yapan demo kullanıcıya her işlemde SET LOCAL ROLE
+--              ile geçer. O durumda session_user app_kullanici'dir; işlemi
+--              yapan kişi SET ROLE ile seçilen roldür. 'role' ayarı
+--              SECURITY DEFINER içinde değişmez ve taklit edilemez:
+--              PostgreSQL SET ROLE'e (set_config ile de) yalnızca oturum
+--              kullanıcısının geçebileceği roller için izin verir.
+--              psql'den doğrudan bağlanılınca (SET ROLE yok) session_user
+--              kullanılır.
 -- Dönüş      : personel satırı (bulunamazsa alanları NULL)
 -- Volatility : STABLE — personel tablosunu okur.
 -- İster      : İster 8, 9; Kural 7 (procedure'lerin şube kontrolü).
@@ -287,11 +295,12 @@ STABLE
 AS $$
     SELECT p.*
     FROM personel p
-    WHERE p.db_kullanici = session_user;
+    WHERE p.db_kullanici = COALESCE(NULLIF(current_setting('role'), 'none'),
+                                    session_user::text);
 $$;
 
 COMMENT ON FUNCTION fn_oturum_personeli() IS
-'Kural 7: bağlanan kullanıcının (session_user) personel kaydı; personel değilse alanları NULL. SECURITY DEFINER procedure içinde de doğru kişiyi verir. STABLE.';
+'Kural 7: işlemi yapan kullanıcının (SET ROLE ile seçilen rol, yoksa session_user) personel kaydı; personel değilse alanları NULL. SECURITY DEFINER procedure içinde de doğru kişiyi verir. STABLE.';
 
 
 -- =============================================================
