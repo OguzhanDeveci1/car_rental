@@ -90,7 +90,6 @@ app/
     bicim.ts               Para (TRY), tarih (dd.MM.yyyy), göreli zaman (date-fns tr)
   scripts/
     kontrast.mjs           Tema renk çiftleri için WCAG kontrast denetimi
-    sistem-chrome.cjs      Playwright'ı kurulu Chrome ile çalıştırır (Chromium indirmeden)
 ```
 
 ### Veritabanı erişim kuralları

@@ -19,7 +19,7 @@ function gizliAnahtar(): string {
   const anahtar = process.env.SESSION_SECRET;
   if (!anahtar || anahtar.length < 32) {
     throw new Error(
-      "SESSION_SECRET tanımlı değil ya da 32 karakterden kısa. Proje kökündeki .env dosyasına ekleyin (bkz. app/.env.example).",
+      "SESSION_SECRET tanımlı değil ya da 32 karakterden kısa. Proje kökündeki .env dosyasına ekleyin (bkz. .env.example).",
     );
   }
   return anahtar;

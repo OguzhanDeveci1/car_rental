@@ -43,3 +43,6 @@ next-env.d.ts
 
 # ekran denetimi çıktıları
 .ui-check/
+
+# Next.js'in `next dev` ile kendiliğinden ürettiği dosya
+AGENTS.md
