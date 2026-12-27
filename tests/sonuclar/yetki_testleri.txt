@@ -36,7 +36,7 @@
 
 === [OK] personel_ist — kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | NOTICE:  Kiralama #50568 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | NOTICE:  Kiralama #50568 oluşturuldu: 34 TJF 358 plakalı araç, 27.12.2026 – 30.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
   | 50568
 
 === [OK] personel_ist — Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
@@ -79,7 +79,7 @@
 
 === [OK] muhasebe1 — odeme tablosu (beklenen: IZIN, desen: ^odeme=[1-9][0-9]* toplam=)
   SQL> SELECT 'odeme=' || count(*) || ' toplam=' || sum(tutar) FROM odeme;
-  | odeme=66893 toplam=311543826.00
+  | odeme=66893 toplam=315420468.00
 
 === [OK] muhasebe1 — v_odeme_ozeti (beklenen: IZIN, desen: \|)
   SQL> SELECT kiralama_id, sube_adi, beklenen_tutar, odenen_tutar, kalan_bakiye FROM v_odeme_ozeti ORDER BY kiralama_id LIMIT 1;
@@ -103,7 +103,7 @@
 
 === [OK] muhasebe1 — kiralama: izinli kolonlar, tüm şubeler (beklenen: IZIN, desen: ^kayit=50561 )
   SQL> SELECT 'kayit=' || count(*) || ' toplam=' || sum(toplam_ucret + ceza_tutari) FROM kiralama;
-  | kayit=50561 toplam=321576411.00
+  | kayit=50561 toplam=325558981.00
 
 === [OK] muhasebe1 — kiralama: izinsiz kolon (musteri_id) (beklenen: RED, desen: permission denied for table kiralama)
   SQL> SELECT musteri_id FROM kiralama LIMIT 1;
@@ -160,8 +160,8 @@
 
 === [OK] app_kullanici — CALL sp_kiralama_olustur (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
+  | NOTICE:  Kiralama #50569 oluşturuldu: 34 TJF 358 plakalı araç, 27.12.2026 – 30.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
   | 50569
-  | NOTICE:  Kiralama #50569 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] app_kullanici — v_musteri_maskeli (beklenen: IZIN, desen: \*)
   SQL> SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;
@@ -194,7 +194,7 @@
 === [OK] app_kullanici — →personel_ist: kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
   | 50570
-  | NOTICE:  Kiralama #50570 oluşturuldu: 34 TJF 358 plakalı araç, 08.12.2026 – 11.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | NOTICE:  Kiralama #50570 oluşturuldu: 34 TJF 358 plakalı araç, 27.12.2026 – 30.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] app_kullanici — →personel_ist: Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;

@@ -1,6 +1,6 @@
 # Yetki testleri — özet
 
-Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-08 20:18 · **55 / 55 OK**
+Otomatik üretildi: `tests/yetki_testleri.sh` · 2026-12-27 22:15 · **55 / 55 OK**
 
 Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: `tests/sonuclar/yetki_testleri.txt`.
 
@@ -24,13 +24,13 @@ Her kullanıcı kendi adı ve şifresiyle bağlandı. Ayrıntılı çıktılar: 
 | `personel_ank` | kiralama tablosu (RLS): yalnızca şube 2 | IZIN | subeler=2 kayit=10151 | OK |
 | `personel_ank` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
 | `personel_ank` | Ankara kiralamasını görme | IZIN | 1 | OK |
-| `muhasebe1` | odeme tablosu | IZIN | odeme=66893 toplam=311543826.00 | OK |
+| `muhasebe1` | odeme tablosu | IZIN | odeme=66893 toplam=315420468.00 | OK |
 | `muhasebe1` | v_odeme_ozeti | IZIN | 1\|İzmir Alsancak Şubesi\|490.00\|490.00\|0.00 | OK |
 | `muhasebe1` | mv_sube_aylik_gelir | IZIN | 222 | OK |
 | `muhasebe1` | musteri tablosu doğrudan | RED | permission denied for table musteri | OK |
 | `muhasebe1` | v_musteri_maskeli (yetki yok) | RED | permission denied for view v_musteri_maskeli | OK |
 | `muhasebe1` | fn_maskele_tc (yetki yok; v_odeme_ozeti'ye gerekmiyor) | RED | permission denied for function fn_maskele_tc | OK |
-| `muhasebe1` | kiralama: izinli kolonlar, tüm şubeler | IZIN | kayit=50561 toplam=321576411.00 | OK |
+| `muhasebe1` | kiralama: izinli kolonlar, tüm şubeler | IZIN | kayit=50561 toplam=325558981.00 | OK |
 | `muhasebe1` | kiralama: izinsiz kolon (musteri_id) | RED | permission denied for table kiralama | OK |
 | `muhasebe1` | kiralama: SELECT * | RED | permission denied for table kiralama | OK |
 | `muhasebe1` | v_aktif_kiralamalar (yetki yok) | RED | permission denied for view v_aktif_kiralamalar | OK |
