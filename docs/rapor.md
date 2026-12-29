@@ -464,7 +464,7 @@ Ceza, aracın bugünkü fiyatıyla değil, kiralamadaki **tarihsel** günlük ü
 | `rol_muhasebe` | `v_odeme_ozeti`, gelir view'ları ve `kiralama`'nın yalnızca finansal kolonları |
 | `app_kullanici` | Ön yüzün bağlandığı rol. Hiçbir tabloya yazamaz, `musteri` ve `odeme`'ye erişemez. Demo kullanıcılara `SET ROLE` ile geçebilir |
 
-Demo kullanıcılar: `yonetici1` (yönetici), `personel_ist` (İstanbul Kadıköy), `personel_ank` (Ankara Çankaya), `muhasebe1` (muhasebe).
+Demo kullanıcılar: `yonetici1` (yönetici), `personel_ist` (İstanbul Kadıköy), `personel_ank` (Ankara Çankaya), `muhasebe1` (muhasebe). Diğer 25 personelin de hesabı vardır: şube yöneticileri `yonetici_<il>` (`rol_yonetici`, tüm şubeleri görür), şube personeli `personel_<il>`, `personel_<il>2`, … (`rol_sube_personeli`, yalnızca kendi şubesi). `<il>`: `ist`, `ank`, `izm`, `ant`, `bur`, `tra`. Roller 08'de `personel.db_kullanici` kolonundan oluşturulur.
 
 **Varsayılan yetkiler kapatıldı:** `PUBLIC`'ten şema ve fonksiyon yetkileri `REVOKE` edildi; her rol yalnızca ihtiyacı olanı alır. Kolon bazlı yetki örneği: muhasebe `kiralama`'da yalnızca `kiralama_id, baslangic, bitis, durum, toplam_ucret, ceza_tutari` kolonlarını okur.
 
@@ -510,7 +510,7 @@ await istemci.query(`SET LOCAL ROLE ${istemci.escapeIdentifier(rol)}`);
 // ... sorgular yalnızca $1, $2 parametreleriyle ...
 ```
 
-`SET` komutu parametre kabul etmez; rol adı bu yüzden yalnızca dört elemanlı sabit beyaz listeden gelir ve yine de `escapeIdentifier` ile tırnaklanır. Diğer bütün değerler parametrelidir.
+`SET` komutu parametre kabul etmez; rol adı bu yüzden yalnızca sabit bir beyaz listeden (29 personel hesabı) gelir ve yine de `escapeIdentifier` ile tırnaklanır. Diğer bütün değerler parametrelidir.
 
 ### 9.3 RLS ve kimlik düzeltmesi
 
@@ -593,7 +593,7 @@ Ayrıntı: [`yetkilendirme.md`](yetkilendirme.md) (rol × nesne matrisi, bütün
 | Tablo / grafik | TanStack Table 8, Recharts 3 | Sıralama, sayfalama; erişilebilir grafikler |
 | Diğer | sonner (bildirim), date-fns (tr), lucide-react | |
 
-**Oturum:** Giriş sayfasında dört demo kullanıcı kartı vardır. Seçilen kullanıcı HMAC ile imzalı, httpOnly bir çerezde tutulur. Her istekte imza doğrulanır, kullanıcı beyaz listede aranır.
+**Oturum:** Giriş sayfasında 29 personelin hepsi, şubelere göre gruplanmış kartlarla listelenir. Seçilen kullanıcı HMAC ile imzalı, httpOnly bir çerezde tutulur. Her istekte imza doğrulanır, kullanıcı beyaz listede aranır.
 
 ### 10.2 Tasarım dili
 
@@ -718,7 +718,7 @@ Doğrulama: sıfırdan kurulum hatasız; veri, fonksiyon ve view testlerinde bü
 4. **MV'nin zamanlanmış yenilenmesi:** `pg_cron` ile her gece; yenileme zamanının bir tabloda tutulması.
 5. **Denetim izi (audit):** Kiralama, iade ve iptal işlemlerini kimin, ne zaman yaptığını trigger ile ayrı bir tabloya yazmak.
 6. **Ödeme ayrıntısı:** Parçalı ödeme ve iade (geri ödeme) akışları için ayrı procedure.
-7. **Gerçek kimlik doğrulama:** Demo kartları yerine parola ya da kurumsal oturum açma; her personel için ayrı veritabanı rolü ve `personel.db_kullanici` eşlemesinin otomatik yönetimi.
+7. **Gerçek kimlik doğrulama:** Demo kartları yerine parola ya da kurumsal oturum açma; personel eklenip ayrıldığında veritabanı rolünün ve ön yüz listesinin otomatik güncellenmesi.
 8. **Bölümleme (partitioning):** Kiralama ve ödeme tablolarının yıllara göre bölünmesi; çok büyük ödeme tablosunda `odeme_zamani` için BRIN index.
 
 ---

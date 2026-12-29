@@ -8,15 +8,15 @@
 
 === [OK] personel_ist — v_aktif_kiralamalar: yalnızca İstanbul (şube 1) (beklenen: IZIN, desen: ^subeler=1 kayit=[1-9])
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar;
-  | subeler=1 kayit=36
+  | subeler=1 kayit=38
 
 === [OK] personel_ist — v_musait_araclar: yalnızca şube 1 (beklenen: IZIN, desen: ^subeler=1 kayit=[1-9])
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_musait_araclar;
-  | subeler=1 kayit=20
+  | subeler=1 kayit=18
 
 === [OK] personel_ist — kiralama tablosu (RLS): yalnızca şube 1 (beklenen: IZIN, desen: ^subeler=1 kayit=[1-9])
   SQL> SELECT 'subeler=' || string_agg(DISTINCT a.sube_id::text, ',') || ' kayit=' || count(*) FROM kiralama k JOIN arac a USING (arac_id);
-  | subeler=1 kayit=15069
+  | subeler=1 kayit=15071
 
 === [OK] personel_ist — arac tablosu (RLS): yalnızca şube 1 (beklenen: IZIN, desen: ^subeler=1 kayit=[1-9])
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM arac;
@@ -36,8 +36,8 @@
 
 === [OK] personel_ist — kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | NOTICE:  Kiralama #50568 oluşturuldu: 34 TJF 358 plakalı araç, 27.12.2026 – 30.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
-  | 50568
+  | 50564
+  | NOTICE:  Kiralama #50564 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] personel_ist — Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL);
@@ -79,7 +79,7 @@
 
 === [OK] muhasebe1 — odeme tablosu (beklenen: IZIN, desen: ^odeme=[1-9][0-9]* toplam=)
   SQL> SELECT 'odeme=' || count(*) || ' toplam=' || sum(tutar) FROM odeme;
-  | odeme=66893 toplam=315420468.00
+  | odeme=66893 toplam=315809334.00
 
 === [OK] muhasebe1 — v_odeme_ozeti (beklenen: IZIN, desen: \|)
   SQL> SELECT kiralama_id, sube_adi, beklenen_tutar, odenen_tutar, kalan_bakiye FROM v_odeme_ozeti ORDER BY kiralama_id LIMIT 1;
@@ -101,9 +101,9 @@
   SQL> SELECT fn_maskele_tc('12345678901');
   | ERROR:  permission denied for function fn_maskele_tc
 
-=== [OK] muhasebe1 — kiralama: izinli kolonlar, tüm şubeler (beklenen: IZIN, desen: ^kayit=50561 )
+=== [OK] muhasebe1 — kiralama: izinli kolonlar, tüm şubeler (beklenen: IZIN, desen: ^kayit=50563 )
   SQL> SELECT 'kayit=' || count(*) || ' toplam=' || sum(toplam_ucret + ceza_tutari) FROM kiralama;
-  | kayit=50561 toplam=325558981.00
+  | kayit=50563 toplam=325978964.00
 
 === [OK] muhasebe1 — kiralama: izinsiz kolon (musteri_id) (beklenen: RED, desen: permission denied for table kiralama)
   SQL> SELECT musteri_id FROM kiralama LIMIT 1;
@@ -127,11 +127,11 @@
 
 === [OK] yonetici1 — v_aktif_kiralamalar: tüm şubeler (beklenen: IZIN, desen: ^subeler=1,2,3,4,5,6 )
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar;
-  | subeler=1,2,3,4,5,6 kayit=120
+  | subeler=1,2,3,4,5,6 kayit=122
 
-=== [OK] yonetici1 — kiralama: tüm kayıtlar (beklenen: IZIN, desen: ^50561$)
+=== [OK] yonetici1 — kiralama: tüm kayıtlar (beklenen: IZIN, desen: ^50563$)
   SQL> SELECT count(*) FROM kiralama;
-  | 50561
+  | 50563
 
 === [OK] yonetici1 — REFRESH MATERIALIZED VIEW CONCURRENTLY (PG17 MAINTAIN) (beklenen: IZIN, desen: ^tamam$)
   SQL> REFRESH MATERIALIZED VIEW CONCURRENTLY mv_sube_aylik_gelir; SELECT 'tamam';
@@ -139,7 +139,7 @@
 
 === [OK] yonetici1 — Ankara kiralamasını iade (yönetici tüm şubeler) (beklenen: IZIN, desen: ^iade=tamam$)
   SQL> BEGIN; CALL sp_arac_iade(49339, 99696, 'nakit'); SELECT 'iade=tamam'; ROLLBACK;
-  | NOTICE:  Kiralama #49339 tamamlandı: 06 KE 883 plakalı araç, 100 km yol, gecikme 2 gün, ceza 13950.00 TL, alınan ödeme 126945.00 TL (nakit).
+  | NOTICE:  Kiralama #49339 tamamlandı: 06 KE 883 plakalı araç, 100 km yol, gecikme 3 gün, ceza 20925.00 TL, alınan ödeme 133920.00 TL (nakit).
   | iade=tamam
 
 === [OK] app_kullanici — kiralama'ya doğrudan INSERT (beklenen: RED, desen: permission denied for table kiralama)
@@ -160,8 +160,8 @@
 
 === [OK] app_kullanici — CALL sp_kiralama_olustur (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | NOTICE:  Kiralama #50569 oluşturuldu: 34 TJF 358 plakalı araç, 27.12.2026 – 30.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
-  | 50569
+  | 50565
+  | NOTICE:  Kiralama #50565 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] app_kullanici — v_musteri_maskeli (beklenen: IZIN, desen: \*)
   SQL> SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;
@@ -169,7 +169,7 @@
 
 === [OK] app_kullanici — v_aktif_kiralamalar: tüm şubeler (beklenen: IZIN, desen: ^subeler=1,2,3,4,5,6 )
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar;
-  | subeler=1,2,3,4,5,6 kayit=120
+  | subeler=1,2,3,4,5,6 kayit=122
 
 === [OK] app_kullanici — personel_id'yi db_kullanici eşleşmesiyle bulma (ön yüz) (beklenen: IZIN, desen: ^3$)
   SQL> SELECT personel_id FROM personel WHERE db_kullanici = 'personel_ist';
@@ -181,7 +181,7 @@
 
 === [OK] app_kullanici — →personel_ist: v_aktif_kiralamalar yalnızca şube 1 (beklenen: IZIN, desen: ^subeler=1 kayit=[1-9])
   SQL> BEGIN; SET LOCAL ROLE personel_ist; SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar; ROLLBACK;
-  | subeler=1 kayit=36
+  | subeler=1 kayit=38
 
 === [OK] app_kullanici — →personel_ank: v_aktif_kiralamalar yalnızca şube 2 (beklenen: IZIN, desen: ^subeler=2 kayit=[1-9])
   SQL> BEGIN; SET LOCAL ROLE personel_ank; SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar; ROLLBACK;
@@ -193,8 +193,8 @@
 
 === [OK] app_kullanici — →personel_ist: kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | 50570
-  | NOTICE:  Kiralama #50570 oluşturuldu: 34 TJF 358 plakalı araç, 27.12.2026 – 30.12.2026 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | NOTICE:  Kiralama #50566 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | 50566
 
 === [OK] app_kullanici — →personel_ist: Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
@@ -228,7 +228,7 @@
 
 === [OK] app_kullanici — →yonetici1: Ankara kiralamasını iade (beklenen: IZIN, desen: ^iade=tamam$)
   SQL> BEGIN; SET LOCAL ROLE yonetici1; CALL sp_arac_iade(49339, 99696, 'nakit'); SELECT 'iade=tamam'; ROLLBACK;
-  | NOTICE:  Kiralama #49339 tamamlandı: 06 KE 883 plakalı araç, 100 km yol, gecikme 2 gün, ceza 13950.00 TL, alınan ödeme 126945.00 TL (nakit).
+  | NOTICE:  Kiralama #49339 tamamlandı: 06 KE 883 plakalı araç, 100 km yol, gecikme 3 gün, ceza 20925.00 TL, alınan ödeme 133920.00 TL (nakit).
   | iade=tamam
 
 === [OK] personel_ist — SET ROLE personel_ank (başka kullanıcıya geçiş) (beklenen: RED, desen: permission denied to set role "personel_ank")
@@ -259,4 +259,4 @@ v_odeme_ozeti | (varsayılan: sahibin yetkisiyle)
 v_sube_aylik_gelir | (varsayılan: sahibin yetkisiyle)
 
 === Gösterim: security_invoker kapatılsaydı (BEGIN/ROLLBACK, kurulum kullanıcısıyla SET SESSION AUTHORIZATION)
-security_invoker=false → personel_ist görür: subeler=1,2,3,4,5,6 kayit=120
+security_invoker=false → personel_ist görür: subeler=1,2,3,4,5,6 kayit=122

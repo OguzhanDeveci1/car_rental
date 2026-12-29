@@ -26,11 +26,11 @@ const SQL_DEMO_PERSONEL = `
   FROM personel p
   JOIN sube s ON s.sube_id = p.sube_id
   WHERE p.db_kullanici = ANY($1::text[])
+  ORDER BY p.sube_id, p.personel_id
 `;
 
-export async function demoPersonelleriGetir(): Promise<Map<DemoKullanici, DemoPersonel>> {
-  const satirlar = await uygulamaOlarak((t) => t.sorgu<DemoPersonel>(SQL_DEMO_PERSONEL, [DEMO_KULLANICILAR]));
-  return new Map(satirlar.map((s) => [s.kullanici, s]));
+export async function demoPersonelleriGetir(): Promise<DemoPersonel[]> {
+  return uygulamaOlarak((t) => t.sorgu<DemoPersonel>(SQL_DEMO_PERSONEL, [DEMO_KULLANICILAR]));
 }
 
 export async function demoPersoneliGetir(kullanici: DemoKullanici): Promise<DemoPersonel | null> {

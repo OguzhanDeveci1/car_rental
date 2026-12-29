@@ -113,6 +113,41 @@ GRANT rol_muhasebe       TO muhasebe1;
 GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
     WITH INHERIT FALSE, SET TRUE;
 
+-- ---- Diğer personelin hesapları ----
+-- personel tablosunda db_kullanici'si olan herkes için hesap açılır ve
+-- personel.rol'e karşılık gelen grup rolü verilir. Kurallar yukarıdaki dört
+-- kullanıcıyla aynıdır. Yeni bir personel eklenince bu dosyayı tekrar
+-- çalıştırmak yeterlidir; yeni yetki ya da RLS politikası yazılmaz.
+DO $$
+DECLARE
+    v_p RECORD;
+BEGIN
+    FOR v_p IN
+        SELECT p.db_kullanici,
+               CASE p.rol WHEN 'yonetici' THEN 'rol_yonetici'
+                          WHEN 'muhasebe' THEN 'rol_muhasebe'
+                          ELSE 'rol_sube_personeli' END AS grup_rolu
+        FROM personel p
+        WHERE p.db_kullanici IS NOT NULL
+        ORDER BY p.personel_id
+    LOOP
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_p.db_kullanici) THEN
+            EXECUTE format('CREATE ROLE %I LOGIN', v_p.db_kullanici);
+        END IF;
+        EXECUTE format('GRANT %I TO %I', v_p.grup_rolu, v_p.db_kullanici);
+        EXECUTE format('GRANT %I TO app_kullanici WITH INHERIT FALSE, SET TRUE', v_p.db_kullanici);
+    END LOOP;
+END
+$$;
+
+-- Şifre ve özellikler: psql değişkeni DO içinde kullanılamadığı için
+-- komutlar SELECT ile üretilir, \gexec her satırı komut olarak çalıştırır.
+SELECT format('ALTER ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD %L',
+              p.db_kullanici, :'demo_sifre')
+FROM personel p
+WHERE p.db_kullanici IS NOT NULL
+\gexec
+
 
 -- =============================================================
 -- 2) PUBLIC'ten gereksiz yetkileri geri al — en az yetki prensibi

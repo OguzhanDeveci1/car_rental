@@ -103,8 +103,8 @@ SELECT u.rolname AS kullanici, u.rolcanlogin AS login, g.rolname AS uye_oldugu_r
 FROM pg_roles u
 LEFT JOIN pg_auth_members m ON m.member = u.oid
 LEFT JOIN pg_roles g ON g.oid = m.roleid
-WHERE u.rolname IN ('rol_yonetici', 'rol_sube_personeli', 'rol_muhasebe', 'app_kullanici',
-                    'yonetici1', 'personel_ist', 'personel_ank', 'muhasebe1')
+WHERE u.rolname IN ('rol_yonetici', 'rol_sube_personeli', 'rol_muhasebe', 'app_kullanici')
+   OR u.rolname IN (SELECT db_kullanici FROM personel)
 ORDER BY u.rolcanlogin, u.rolname, g.rolname;
 
 \echo ''

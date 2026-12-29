@@ -11,7 +11,7 @@ Ders isteri 9 (ve 10: ön yüzün veritabanı yetkileriyle çalışması). Kayna
 | `rol_muhasebe` | Grup (NOLOGIN) | `muhasebe1` | Ödeme ve gelir verisini okur |
 | `app_kullanici` | Kullanıcı (LOGIN) | — | Ön yüzün bağlandığı rol |
 
-- Yetkiler grup rollerine verilir. Kullanıcılar bu rollere üye olarak yetkileri devralır. Yeni bir personel eklemek için yalnızca `GRANT rol_sube_personeli TO yeni_kullanici` ve `personel.db_kullanici` kaydı yeterlidir.
+- Yetkiler grup rollerine verilir. Kullanıcılar bu rollere üye olarak yetkileri devralır. Tablodaki üyeler örnektir; 29 personelin hepsinin hesabı vardır (`yonetici_<il>`, `personel_<il>N`). 08 bu hesapları `personel.db_kullanici` ve `personel.rol` kolonlarından oluşturur; yeni bir personel için `db_kullanici` doldurulup 08 yeniden çalıştırılır. Ön yüzden girebilmesi için adı `app/lib/auth/kullanicilar.ts` beyaz listesine de eklenir.
 - **Tekrar çalıştırılabilirlik:** Roller sunucu düzeyindedir; `kur.sh` şemayı silse de roller kalır. Bu yüzden roller `DO` bloğunda "yoksa oluştur" mantığıyla oluşturulur. Şifreler, rol özellikleri (`NOSUPERUSER` vb.) ve üyelikler her kurulumda yeniden verilir. 08 hem tam kurulumda hem tek başına arka arkaya çalıştırılarak denendi.
 - **Şifreler:** `.env` dosyasındaki `DEMO_SIFRE` değerinden gelir. `kur.sh` ve `kur.ps1` bunu `psql -v demo_sifre=...` ile geçirir. Değer tanımlı değilse 08'deki `'gelistirme'` sabiti kullanılır; dosyada **sadece geliştirme için** olduğu açıkça yazılıdır.
 
@@ -216,7 +216,7 @@ sequenceDiagram
 ```
 
 - **Bağlantı** her zaman `app_kullanici` ile açılır. Bağlantı bilgisi yalnızca sunucudadır, tarayıcıya hiç gitmez.
-- **Kimin adına** çalışılacağını imzalı oturum çerezi belirler. Rol adı SQL'e yalnızca sabit beyaz listedeki dört addan biri olarak ve `escapeIdentifier` ile tırnaklanarak eklenir: `SET` komutu parametre (`$1`) kabul etmez. Diğer tüm değerler parametrelidir.
+- **Kimin adına** çalışılacağını imzalı oturum çerezi belirler. Rol adı SQL'e yalnızca sabit beyaz listedeki adlardan biri olarak ve `escapeIdentifier` ile tırnaklanarak eklenir: `SET` komutu parametre (`$1`) kabul etmez. Diğer tüm değerler parametrelidir.
 - **Ne yapılabileceğini** veritabanı belirler: GRANT, RLS ve maskeleme. Ön yüzdeki menü gizleme yalnızca kolaylıktır. Menüde olmayan bir sayfa adres çubuğundan açılırsa veritabanının 42501 hatası yakalanır ve gerçek hata mesajıyla birlikte "erişim yetkiniz yok" ekranı gösterilir (`app/components/ortak/yetki-yok.tsx`).
 - **Güvenlik gösterimi** (`/guvenlik-demo`) yönetici için başarılı olacak bir `INSERT` içerdiğinden bu denemeler `denemeOlarak()` ile çalışır: işlem **her zaman** `ROLLBACK` ile biter. Sequence'lar işleme bağlı olmadığı için yalnızca `kiralama_id` sayacı ilerler (kimlik numaralarında boşluk; veri değişmez).
 
@@ -241,7 +241,7 @@ GRANT yonetici1, personel_ist, personel_ank, muhasebe1 TO app_kullanici
 - **`SET TRUE`:** `app_kullanici` bu kullanıcılara `SET ROLE` ile geçebilir. Başka bir role (örn. `postgres`) geçemez; bu da test edildi.
 - **`INHERIT FALSE`:** Bu en önemli ayrıntıdır. Düz `GRANT yonetici1 TO app_kullanici` yazılsaydı üyelik varsayılan olarak yetkileri miras alırdı. O durumda `app_kullanici`, `SET ROLE` yapmadan da `rol_yonetici`'nin bütün yetkilerine (tüm tablolara yazma, `musteri` ham veri) sahip olurdu. Yetkiler miras alınmadığı için `app_kullanici` kendi adına hâlâ hiçbir tabloya yazamaz. RLS politikalarındaki `TO rol_…` eşleşmesi de miras alınan yetkiye bakar.
 - **Kimlik:** `session_user` her zaman `app_kullanici`'dir. RLS (`fn_aktif_kullanici_sube_id`) ve procedure'ler (`fn_oturum_personeli`) işlemi yapan kullanıcıyı `SET ROLE` değerinden bulur (bölüm 5). Bu düzeltme yapılmadan önce procedure'ler ön yüzden gelen çağrıda personeli bulamıyor ve şube kontrolünü atlıyordu: `personel_ist` ön yüzden Ankara'nın kiralamasını iade alabilirdi. Testlerde `→personel_ist: Ankara kiralamasını iade` satırı bunu doğrular.
-- **Güven sınırı:** `app_kullanici` dört demo kullanıcının hepsine geçebilir. Yani kimin adına çalışılacağına ön yüzün oturum yönetimi (imzalı cookie) karar verir. Veritabanı, seçilen kullanıcının yetkilerini zorlar. Üretimde her personel kendi veritabanı kullanıcısıyla bağlanabilir ya da kimlik bir kimlik sağlayıcıdan doğrulanır.
+- **Güven sınırı:** `app_kullanici` 29 demo kullanıcının hepsine geçebilir. Yani kimin adına çalışılacağına ön yüzün oturum yönetimi (imzalı cookie) karar verir. Veritabanı, seçilen kullanıcının yetkilerini zorlar. Üretimde her personel kendi veritabanı kullanıcısıyla bağlanabilir ya da kimlik bir kimlik sağlayıcıdan doğrulanır.
 
 `app_kullanici` `SET ROLE` yapmadan sorgularsa (ön yüz bunu yapmaz) kendi yetkileriyle çalışır: view'ları okur, RLS ile tüm şubeleri görür, tablolara yazamaz, `musteri` ve `odeme`'ye erişemez.
 
@@ -280,7 +280,7 @@ $$;
 
 1. Fonksiyonu çağırabilen herkes başka bir kullanıcının adını verebilirdi. Örneğin `SELECT fn_aktif_kullanici_sube_id('personel_ank')` İstanbul personeline Ankara'nın şube numarasını verirdi. Politika `fn(current_user)` diye yazılsa bile fonksiyon dışarıdan istenen adla çağrılabilir kalırdı.
 2. Procedure'lerin kullanıcı adını parametre olarak alması kimliği çağıranın beyanına bırakırdı: procedure'ü çağırabilen herkes başka bir personel adına işlem yapabilirdi.
-3. `current_setting('role')` ise **taklit edilemez**. PostgreSQL `SET ROLE`'e (ve `set_config('role', …)`'a) yalnızca oturum kullanıcısının üyesi olduğu roller için izin verir. `app_kullanici` yalnızca dört demo kullanıcıya geçebilir; `personel_ist` ise `personel_ank`'e geçemez (test edildi).
+3. `current_setting('role')` ise **taklit edilemez**. PostgreSQL `SET ROLE`'e (ve `set_config('role', …)`'a) yalnızca oturum kullanıcısının üyesi olduğu roller için izin verir. `app_kullanici` yalnızca 29 demo kullanıcıya geçebilir; `personel_ist` ise `personel_ank`'e geçemez (test edildi).
 
 Kanıt: `tests/yetki_testleri.sh` içindeki ön yüz yolu testleri (`app_kullanici →personel_ist: Ankara kiralamasını iade` → RED, `personel_ist SET ROLE personel_ank` → RED) ve `/guvenlik-demo` sayfasının B bölümü (aynı sorgu: `personel_ist` → şube 1, `personel_ank` → şube 2).
 

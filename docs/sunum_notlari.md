@@ -102,7 +102,7 @@ Ana mesaj: **Kurallar veritabanında korunur; ön yüz yalnızca bunu gösterir.
    `app_kullanici` demo kullanıcılara geçebilir (`SET TRUE`) ama onların yetkilerini kendiliğinden taşımaz (`INHERIT FALSE`). Aksi halde uygulama rolü, rol değiştirmeden yöneticinin bütün yetkilerine sahip olurdu. `SET LOCAL` rolü transaction bitince geri alır; havuzdaki bağlantı başka isteğe yanlış rolle geçmez.
 
 8. **Rol adı SQL'e nasıl ekleniyor, SQL injection riski yok mu?**
-   `SET` parametre kabul etmez. Rol adı dört elemanlı sabit bir beyaz listeden gelir ve yine de `escapeIdentifier` ile tırnaklanır. Diğer bütün değerler `$1, $2` parametreleriyle gider; kullanıcıdan SQL alınmaz.
+   `SET` parametre kabul etmez. Rol adı sabit bir beyaz listeden (29 personel hesabı) gelir ve yine de `escapeIdentifier` ile tırnaklanır. Diğer bütün değerler `$1, $2` parametreleriyle gider; kullanıcıdan SQL alınmaz.
 
 9. **Materialized view bayatlarsa ne olur?**
    Rapor geçmiş ayları gösterir; gece yenileme yeterli. `REFRESH … CONCURRENTLY` okumaları engellemez (MV'de UNIQUE index gerekir). Güncel rakam gerekirse aynı tanımlı normal view var; testler ikisinin aynı sonucu verdiğini doğruluyor. Her iadede trigger ile yenilemek önerilmez: her iade ~90 ms'lik tam hesaplama başlatır.

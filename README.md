@@ -102,6 +102,8 @@ Git Bash ile:
 | `personel_ank` | Ali Avcı | `rol_sube_personeli` | Ankara Çankaya | Yalnızca kendi şubesi (RLS) |
 | `muhasebe1` | Damla Kaplan | `rol_muhasebe` | İstanbul Kadıköy | Ödeme ve gelir raporları |
 
+Diğer 25 personelin de hesabı vardır: şube yöneticileri `yonetici_<il>` (`rol_yonetici`, tüm şubeleri görür), şube personeli `personel_<il>`, `personel_<il>2`, … (`rol_sube_personeli`, yalnızca kendi şubesi). `<il>`: `ist`, `ank`, `izm`, `ant`, `bur`, `tra`. Roller 08'de `personel.db_kullanici` kolonundan oluşturulur.
+
 Ön yüz her zaman `app_kullanici` ile bağlanır ve her işlemde `SET LOCAL ROLE <kullanıcı>` yapar. `app_kullanici` bu kullanıcılara `WITH INHERIT FALSE, SET TRUE` ile üyedir, yani onlara geçebilir ama yetkilerini kendiliğinden taşımaz. Ayrıntı: [`docs/yetkilendirme.md`](docs/yetkilendirme.md).
 
 ## Klasör yapısı

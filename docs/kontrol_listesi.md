@@ -117,7 +117,9 @@ Bunlara ek olarak kolon düzeyinde **59 NOT NULL** ve **7 DEFAULT** (`durum`, `c
 | `personel_ist` | ✔ | `rol_sube_personeli` | Demo kullanıcı (İstanbul Kadıköy) |
 | `personel_ank` | ✔ | `rol_sube_personeli` | Demo kullanıcı (Ankara Çankaya) |
 | `muhasebe1` | ✔ | `rol_muhasebe` | Demo kullanıcı |
-| `app_kullanici` | ✔ | dört demo kullanıcı, **INHERIT FALSE, SET TRUE** | Ön yüzün bağlandığı rol |
+| `yonetici_ank`, `_izm`, `_ant`, `_bur`, `_tra` | ✔ | `rol_yonetici` | Diğer şubelerin yöneticileri |
+| `personel_<il>`, `personel_<il>N` (20 kullanıcı) | ✔ | `rol_sube_personeli` | Diğer şube personeli |
+| `app_kullanici` | ✔ | 29 demo kullanıcının hepsi, **INHERIT FALSE, SET TRUE** | Ön yüzün bağlandığı rol |
 
 ### Nesne yetkileri
 

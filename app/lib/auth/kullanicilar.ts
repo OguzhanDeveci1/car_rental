@@ -8,26 +8,42 @@
 // Ad, soyad ve şube bilgisi veritabanından (personel.db_kullanici
 // eşleşmesi) okunur; burada yalnızca rol ve yetki özeti tutulur.
 
-export const DEMO_KULLANICILAR = ["yonetici1", "personel_ist", "personel_ank", "muhasebe1"] as const;
+// Adlar sql/03'teki personel.db_kullanici değerleriyle aynı olmalıdır;
+// veritabanı rolleri sql/08'de o kolondan oluşturulur.
+
+const YONETICILER = ["yonetici1", "yonetici_ank", "yonetici_izm", "yonetici_ant", "yonetici_bur", "yonetici_tra"] as const;
+const MUHASEBECILER = ["muhasebe1"] as const;
+const SUBE_PERSONELI = [
+  "personel_ist", "personel_ist2", "personel_ist3", "personel_ist4",
+  "personel_ank", "personel_ank2", "personel_ank3", "personel_ank4",
+  "personel_izm", "personel_izm2", "personel_izm3", "personel_izm4", "personel_izm5",
+  "personel_ant", "personel_ant2", "personel_ant3",
+  "personel_bur", "personel_bur2", "personel_bur3",
+  "personel_tra", "personel_tra2", "personel_tra3",
+] as const;
+
+export const DEMO_KULLANICILAR = [...YONETICILER, ...MUHASEBECILER, ...SUBE_PERSONELI] as const;
 
 export type DemoKullanici = (typeof DEMO_KULLANICILAR)[number];
 
 /** Veritabanındaki grup rolüne karşılık gelen uygulama rolü. */
 export type UygulamaRolu = "yonetici" | "sube_personeli" | "muhasebe";
 
-export interface KullaniciTanimi {
-  kullanici: DemoKullanici;
+export interface RolTanimi {
   rol: UygulamaRolu;
   /** Veritabanı grup rolü (sql/08) */
   dbRolu: "rol_yonetici" | "rol_sube_personeli" | "rol_muhasebe";
   rolEtiketi: string;
-  /** Giriş kartında gösterilen yetki özeti */
+  /** Giriş sayfasında gösterilen yetki özeti */
   yetkiOzeti: string[];
 }
 
-export const KULLANICI_TANIMLARI: Record<DemoKullanici, KullaniciTanimi> = {
-  yonetici1: {
-    kullanici: "yonetici1",
+export interface KullaniciTanimi extends RolTanimi {
+  kullanici: DemoKullanici;
+}
+
+export const ROL_TANIMLARI: Record<UygulamaRolu, RolTanimi> = {
+  yonetici: {
     rol: "yonetici",
     dbRolu: "rol_yonetici",
     rolEtiketi: "Yönetici",
@@ -37,30 +53,17 @@ export const KULLANICI_TANIMLARI: Record<DemoKullanici, KullaniciTanimi> = {
       "Raporları yeniler (REFRESH MATERIALIZED VIEW)",
     ],
   },
-  personel_ist: {
-    kullanici: "personel_ist",
+  sube_personeli: {
     rol: "sube_personeli",
     dbRolu: "rol_sube_personeli",
     rolEtiketi: "Şube personeli",
     yetkiOzeti: [
-      "Yalnızca İstanbul şubesinin araç ve kiralamalarını görür (RLS)",
+      "Yalnızca kendi şubesinin araç ve kiralamalarını görür (RLS)",
       "Müşteri kimlik bilgilerini maskeli görür",
       "Kiralama, iade ve iptal işlemlerini procedure ile yapar",
     ],
   },
-  personel_ank: {
-    kullanici: "personel_ank",
-    rol: "sube_personeli",
-    dbRolu: "rol_sube_personeli",
-    rolEtiketi: "Şube personeli",
-    yetkiOzeti: [
-      "Yalnızca Ankara şubesinin araç ve kiralamalarını görür (RLS)",
-      "Müşteri kimlik bilgilerini maskeli görür",
-      "Kiralama, iade ve iptal işlemlerini procedure ile yapar",
-    ],
-  },
-  muhasebe1: {
-    kullanici: "muhasebe1",
+  muhasebe: {
     rol: "muhasebe",
     dbRolu: "rol_muhasebe",
     rolEtiketi: "Muhasebe",
@@ -71,6 +74,16 @@ export const KULLANICI_TANIMLARI: Record<DemoKullanici, KullaniciTanimi> = {
     ],
   },
 };
+
+function tanimla(kullanicilar: readonly DemoKullanici[], rol: UygulamaRolu): [DemoKullanici, KullaniciTanimi][] {
+  return kullanicilar.map((kullanici) => [kullanici, { ...ROL_TANIMLARI[rol], kullanici }]);
+}
+
+export const KULLANICI_TANIMLARI = Object.fromEntries([
+  ...tanimla(YONETICILER, "yonetici"),
+  ...tanimla(MUHASEBECILER, "muhasebe"),
+  ...tanimla(SUBE_PERSONELI, "sube_personeli"),
+]) as Record<DemoKullanici, KullaniciTanimi>;
 
 export function demoKullaniciMi(deger: unknown): deger is DemoKullanici {
   return typeof deger === "string" && (DEMO_KULLANICILAR as readonly string[]).includes(deger);

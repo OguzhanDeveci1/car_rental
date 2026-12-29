@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { KodBlogu } from "@/components/ortak/kod-blogu";
 import { SayfaBasligi } from "@/components/ortak/sayfa-basligi";
 import { DenemeSonucu, islemMetni, SonucTablosu } from "@/components/guvenlik/deneme-sonucu";
-import { DEMO_KULLANICILAR, demoKullaniciMi, KULLANICI_TANIMLARI, type DemoKullanici } from "@/lib/auth/kullanicilar";
+import { demoKullaniciMi, KULLANICI_TANIMLARI, type DemoKullanici } from "@/lib/auth/kullanicilar";
 import { oturumuZorunluKil } from "@/lib/auth/oturum";
 import { dene, rlsGorunumu, SORGU } from "@/lib/sorgular/guvenlik";
 import { cn } from "@/lib/utils";
@@ -110,7 +110,7 @@ export default async function GuvenlikDemoSayfasi({ searchParams }: PageProps<"/
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium">Denemeyi yapan kullanıcı</legend>
             <div className="flex flex-wrap gap-2">
-              {DEMO_KULLANICILAR.map((k) => (
+              {[...new Set([...ORNEK_KULLANICILAR, oturum.kullanici, deneyen])].map((k) => (
                 <label
                   key={k}
                   className="flex cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-sm transition-colors has-[:checked]:border-kiremit has-[:checked]:bg-accent has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50"
@@ -138,6 +138,9 @@ export default async function GuvenlikDemoSayfasi({ searchParams }: PageProps<"/
     </>
   );
 }
+
+/** C bölümünde her rolden örnek; oturumdaki kullanıcı ayrıca eklenir. */
+const ORNEK_KULLANICILAR: DemoKullanici[] = ["yonetici1", "personel_ist", "personel_ank", "muhasebe1"];
 
 function Bolum({ id, harf, baslik, aciklama, children }: { id: string; harf: string; baslik: string; aciklama: string; children: React.ReactNode }) {
   return (

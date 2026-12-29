@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { HataKutusu } from "@/components/ortak/hata-kutusu";
 import { RolRozeti } from "@/components/ortak/rol-rozeti";
 import { Marka } from "@/components/layout/marka";
-import { DEMO_KULLANICILAR, KULLANICI_TANIMLARI } from "@/lib/auth/kullanicilar";
+import { KULLANICI_TANIMLARI, ROL_TANIMLARI } from "@/lib/auth/kullanicilar";
 import { hatayiCevir, type KullaniciHatasi } from "@/lib/hatalar";
 import { demoPersonelleriGetir, type DemoPersonel } from "@/lib/sorgular/personel";
 import { girisYap } from "./actions";
@@ -15,12 +15,20 @@ export default async function GirisSayfasi({ searchParams }: PageProps<"/giris">
   const { sonra, hata: hataParam } = await searchParams;
 
   // Kartlardaki ad ve şube veritabanından gelir (personel.db_kullanici).
-  let personeller = new Map<string, DemoPersonel>();
+  let personeller: DemoPersonel[] = [];
   let baglantiHatasi: KullaniciHatasi | null = null;
   try {
     personeller = await demoPersonelleriGetir();
   } catch (e) {
     baglantiHatasi = hatayiCevir(e);
+  }
+
+  // Sorgu şubeye ve personel numarasına göre sıralı gelir (yönetici başta).
+  const subeler: { id: number; ad: string; personeller: DemoPersonel[] }[] = [];
+  for (const p of personeller) {
+    let sube = subeler.find((s) => s.id === p.sube_id);
+    if (!sube) subeler.push((sube = { id: p.sube_id, ad: p.sube_adi, personeller: [] }));
+    sube.personeller.push(p);
   }
 
   return (
@@ -50,56 +58,69 @@ export default async function GirisSayfasi({ searchParams }: PageProps<"/giris">
         )}
         {baglantiHatasi && <HataKutusu className="mt-6 max-w-2xl" hata={baglantiHatasi} />}
 
-        <ul className="mt-10 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          {DEMO_KULLANICILAR.map((k) => {
-            const tanim = KULLANICI_TANIMLARI[k];
-            const p = personeller.get(k);
-            const baslikId = `kart-${k}`;
-            return (
-              <li key={k}>
-                <form
-                  action={girisYap}
-                  aria-labelledby={baslikId}
-                  className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-sicak transition-[box-shadow,transform,border-color] duration-200 focus-within:border-kiremit hover:-translate-y-0.5 hover:border-kiremit-acik hover:shadow-sicak-lg"
-                >
-                  <input type="hidden" name="kullanici" value={k} />
-                  {typeof sonra === "string" && <input type="hidden" name="sonra" value={sonra} />}
-                  <div className="flex items-start justify-between gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="grid size-12 place-items-center rounded-xl bg-kiremit-pastel font-heading text-lg font-semibold text-kiremit-en-koyu"
-                    >
-                      {p ? `${p.ad[0]}${p.soyad[0]}` : k.slice(0, 2).toUpperCase()}
-                    </span>
-                    <RolRozeti rol={tanim.rol} />
-                  </div>
-                  <h2 id={baslikId} className="mt-4 text-xl font-semibold">
-                    {p ? `${p.ad} ${p.soyad}` : tanim.rolEtiketi}
-                  </h2>
-                  <p className="font-mono text-xs text-muted-foreground" translate="no">
-                    {k} · {tanim.dbRolu}
-                  </p>
-                  <p className="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Building2 aria-hidden="true" className="size-4 shrink-0 text-taupe" />
-                    {tanim.rol === "sube_personeli" ? (p?.sube_adi ?? "Şube bilgisi yok") : "Tüm şubeler"}
-                  </p>
-                  <ul className="mt-4 flex flex-1 flex-col gap-2 border-t border-border pt-4 text-sm">
-                    {tanim.yetkiOzeti.map((y) => (
-                      <li key={y} className="flex gap-2">
-                        <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-basari" />
-                        <span>{y}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Button type="submit" className="mt-5 w-full gap-2" size="lg">
-                    <LogIn aria-hidden="true" />
-                    {p ? `${p.ad} olarak giriş yap` : `${k} olarak giriş yap`}
-                  </Button>
-                </form>
+        <section aria-labelledby="roller-baslik" className="mt-10">
+          <h2 id="roller-baslik" className="text-2xl font-semibold">
+            Roller ne yapabilir?
+          </h2>
+          <ul className="mt-4 grid gap-4 md:grid-cols-3">
+            {Object.values(ROL_TANIMLARI).map((r) => (
+              <li key={r.rol} className="rounded-xl border border-border bg-card p-4">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <RolRozeti rol={r.rol} />
+                  <span className="font-mono text-xs text-muted-foreground" translate="no">
+                    {r.dbRolu}
+                  </span>
+                </div>
+                <ul className="mt-3 flex flex-col gap-2 text-sm">
+                  {r.yetkiOzeti.map((y) => (
+                    <li key={y} className="flex gap-2">
+                      <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-basari" />
+                      <span>{y}</span>
+                    </li>
+                  ))}
+                </ul>
               </li>
-            );
-          })}
-        </ul>
+            ))}
+          </ul>
+        </section>
+
+        {subeler.map((s) => (
+          <section key={s.id} aria-labelledby={`sube-${s.id}`} className="mt-10">
+            <h2 id={`sube-${s.id}`} className="flex items-center gap-2 text-2xl font-semibold">
+              <Building2 aria-hidden="true" className="size-5 shrink-0 text-taupe" />
+              {s.ad}
+            </h2>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {s.personeller.map((p) => (
+                <li key={p.kullanici}>
+                  <form
+                    action={girisYap}
+                    className="flex h-full items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-sicak transition-colors focus-within:border-kiremit hover:border-kiremit-acik"
+                  >
+                    <input type="hidden" name="kullanici" value={p.kullanici} />
+                    {typeof sonra === "string" && <input type="hidden" name="sonra" value={sonra} />}
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-lg font-semibold wrap-anywhere">
+                        {p.ad} {p.soyad}
+                      </h3>
+                      <p className="mb-2 font-mono text-xs text-muted-foreground wrap-anywhere" translate="no">
+                        {p.kullanici}
+                      </p>
+                      <RolRozeti rol={KULLANICI_TANIMLARI[p.kullanici].rol} />
+                    </div>
+                    <Button type="submit" size="lg" className="shrink-0 gap-2">
+                      <LogIn aria-hidden="true" />
+                      Giriş yap
+                      <span className="sr-only">
+                        : {p.ad} {p.soyad}, {p.kullanici}
+                      </span>
+                    </Button>
+                  </form>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
 
         <p className="mt-10 max-w-3xl text-sm text-muted-foreground">
           Demo seviyesinde kimlik doğrulama: Seçilen kullanıcı imzalı (HMAC-SHA256), httpOnly bir cookie&apos;de tutulur. Şifre

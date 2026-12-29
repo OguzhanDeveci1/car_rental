@@ -35,7 +35,7 @@ Ders isteri 10. Next.js ile yazılmış yönetim paneli. Güvenlik ön yüzde de
 
 ## Demo kullanıcılar
 
-Giriş sayfasında dört kart vardır; şifre sorulmaz. Seçilen kullanıcı HMAC ile imzalı, httpOnly bir çerezde (8 saat) tutulur.
+Giriş sayfasında 29 personelin hepsi, şubelere göre gruplanmış kartlarla listelenir; şifre sorulmaz. Aşağıdaki tablo örnek dört kullanıcıyı gösterir. Seçilen kullanıcı HMAC ile imzalı, httpOnly bir çerezde (8 saat) tutulur.
 
 | Kullanıcı | Personel | Rol | Görebildikleri |
 |---|---|---|---|
@@ -43,6 +43,8 @@ Giriş sayfasında dört kart vardır; şifre sorulmaz. Seçilen kullanıcı HMA
 | `personel_ist` | Hasan Kara | `rol_sube_personeli` | Yalnızca İstanbul Kadıköy şubesi (RLS); kiralama, iade, iptal; maskeli müşteri |
 | `personel_ank` | Ali Avcı | `rol_sube_personeli` | Yalnızca Ankara Çankaya şubesi (RLS) |
 | `muhasebe1` | Damla Kaplan | `rol_muhasebe` | Gelir raporları ve ödeme özeti; müşteri ve operasyon sayfalarında yetki ekranı |
+
+Diğer 25 personelin de hesabı vardır: şube yöneticileri `yonetici_<il>` (`rol_yonetici`, tüm şubeleri görür), şube personeli `personel_<il>`, `personel_<il>2`, … (`rol_sube_personeli`, yalnızca kendi şubesi). `<il>`: `ist`, `ank`, `izm`, `ant`, `bur`, `tra`. Roller 08'de `personel.db_kullanici` kolonundan oluşturulur.
 
 Menü role göre gizlenir, ama bu yalnızca kolaylıktır. Menüde olmayan bir sayfa adres çubuğundan açılırsa sorgu veritabanında `42501 permission denied` ile reddedilir ve gerçek hata mesajıyla "Bu sayfaya erişim yetkiniz yok" ekranı gösterilir.
 
@@ -96,7 +98,7 @@ app/
 
 - Veritabanına **yalnızca sunucuda** bağlanılır (`import "server-only"`). Tarayıcıya hiçbir bağlantı bilgisi gitmez.
 - `withRole(kullanici, is)`: `BEGIN` → `SET LOCAL statement_timeout = '15s'` → `SET LOCAL ROLE "<kullanıcı>"` → sorgular → `COMMIT` (hata: `ROLLBACK`). `SET LOCAL` işlem bitince geri alındığından havuzdaki bağlantı bir sonraki isteğe başka bir rolle geçmez.
-- **Rol adı** SQL'e yalnızca sabit beyaz listedeki dört addan biri olarak ve `escapeIdentifier` ile tırnaklanarak eklenir: `SET` parametre kabul etmez. **Diğer tüm değerler** parametrelidir (`$1`, `$2`, …). Kullanıcıdan SQL alınmaz; güvenlik gösterimindeki sorgular da sabittir.
+- **Rol adı** SQL'e yalnızca sabit beyaz listedeki (`lib/auth/kullanicilar.ts`) adlardan biri olarak ve `escapeIdentifier` ile tırnaklanarak eklenir: `SET` parametre kabul etmez. **Diğer tüm değerler** parametrelidir (`$1`, `$2`, …). Kullanıcıdan SQL alınmaz; güvenlik gösterimindeki sorgular da sabittir.
 - `denemeOlarak(kullanici, is)`: aynısı, ama işlem **her zaman** `ROLLBACK` ile biter. Yalnızca `/guvenlik-demo` kullanır.
 - Procedure'lerin `RAISE NOTICE` mesajları (örn. "Bakım gerekli…") yakalanır ve bildirim olarak gösterilir.
 - Hata eşlemesi `lib/hatalar.ts`: `42501` yetki, `23P01` tarih çakışması, `23514` kural (CHECK), `23505` tekrar, `22xxx` geçersiz değer, `P0002` bulunamadı, `55000` durum, `57014` zaman aşımı. Procedure'lerin Türkçe mesajları olduğu gibi gösterilir.
@@ -116,7 +118,7 @@ app/
 - **Erken iade:** Erken iade edilen bir kiralama, planlanan `[başlangıç, bitiş)` aralığını korur (Kural 1 tamamlanmış kiralamaları da sayar). Bu yüzden araç bitiş tarihine kadar müsait listesinde görünmez.
 - **Son rapor yenileme zamanı:** PostgreSQL materialized view'ın yenilenme zamanını kaydetmez. Zamanı uygulama bellekte tutar; sunucu yeniden başlatılınca bilgi sıfırlanır (sayfada belirtilir).
 - **Güvenlik gösterimi:** `/guvenlik-demo` sabit sorguları diğer demo kullanıcıların rolleriyle de çalıştırır; örneğin A bölümü yonetici1 ile maskesiz 5 müşteri gösterir. Bu sayfa ders sunumu içindir; gerçek bir sistemde bulunmamalıdır.
-- **Kimlik:** `app_kullanici` dört demo kullanıcının hepsine geçebilir. Kimin adına çalışılacağına imzalı çerez karar verir, veritabanı ise o kullanıcının yetkilerini zorlar. Ayrıntı: `docs/yetkilendirme.md` bölüm 6.
+- **Kimlik:** `app_kullanici` demo kullanıcıların (29 personel) hepsine geçebilir. Kimin adına çalışılacağına imzalı çerez karar verir, veritabanı ise o kullanıcının yetkilerini zorlar. Ayrıntı: `docs/yetkilendirme.md` bölüm 6.
 
 ## Teknoloji
 

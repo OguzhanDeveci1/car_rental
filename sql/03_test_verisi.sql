@@ -110,12 +110,15 @@ JOIN (VALUES ('İstanbul', '34', 60), ('Ankara',  '06', 40), ('İzmir',   '35', 
 -- =============================================================
 -- 2) Personel (şube başına 4–6)
 -- Her şubenin 1. kişisi şube yöneticisidir; İstanbul'un 2. kişisi muhasebecidir;
--- diğerleri 'personel' rolündedir. Demo veritabanı kullanıcıları (08'de
--- oluşturulacak roller) şu personele bağlanır:
---   yonetici1    → İstanbul yöneticisi
---   muhasebe1    → İstanbul muhasebecisi
---   personel_ist → İstanbul'daki ilk 'personel'
---   personel_ank → Ankara'daki ilk 'personel'
+-- diğerleri 'personel' rolündedir. Her personelin bir veritabanı kullanıcısı
+-- vardır (db_kullanici); roller 08'de bu kolondan oluşturulur:
+--   yonetici1       → İstanbul yöneticisi
+--   muhasebe1       → İstanbul muhasebecisi
+--   yonetici_<il>   → diğer şubelerin yöneticileri (yonetici_ank, yonetici_izm ...)
+--   personel_<il>   → şubedeki ilk 'personel' (personel_ist, personel_ank ...)
+--   personel_<il>N  → şubedeki N. 'personel' (personel_ist2, personel_ist3 ...)
+--   <il>: ist, ank, izm, ant, bur, tra
+-- Ön yüzün giriş listesi (app/lib/auth/kullanicilar.ts) bu adlarla aynı olmalıdır.
 -- İşe giriş tarihleri veri penceresinden öncedir.
 -- =============================================================
 CREATE TEMP TABLE t_sube_kisi AS
@@ -131,10 +134,16 @@ SELECT s.sube_id,
             ELSE 'personel' END,
        CASE WHEN s.il = 'İstanbul' AND i = 1 THEN 'yonetici1'
             WHEN s.il = 'İstanbul' AND i = 2 THEN 'muhasebe1'
-            WHEN s.il = 'İstanbul' AND i = 3 THEN 'personel_ist'
-            WHEN s.il = 'Ankara'   AND i = 2 THEN 'personel_ank' END,
+            WHEN i = 1                       THEN 'yonetici_' || kod.kisa
+            -- İlk personelin numarası yoktur; sonrakiler 2, 3, ... alır.
+            -- İstanbul'da 2. kişi muhasebeci olduğu için sıra bir kayar.
+            ELSE 'personel_' || kod.kisa
+                 || COALESCE(NULLIF(i - CASE WHEN s.il = 'İstanbul' THEN 2 ELSE 1 END, 1)::text, '')
+       END,
        DATE '2012-01-01' + pg_temp.rastgele(0, 4100)
 FROM t_sube_kisi s
+JOIN (VALUES ('İstanbul', 'ist'), ('Ankara', 'ank'), ('İzmir', 'izm'),
+             ('Antalya', 'ant'), ('Bursa', 'bur'), ('Trabzon', 'tra')) AS kod(il, kisa) ON kod.il = s.il
 CROSS JOIN generate_series(1, s.kisi_sayisi) AS i
 CROSS JOIN t_dizi d
 ORDER BY s.sube_id, i;
