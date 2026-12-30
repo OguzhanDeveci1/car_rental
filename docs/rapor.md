@@ -44,7 +44,7 @@ Bu rapor `docs/` altındaki ayrıntılı belgelerin özetidir. Her bölümün so
 | `sql/03_test_verisi.sql` | Örnek veri |
 | `sql/04_fonksiyonlar.sql` | 8 fonksiyon |
 | `sql/05_viewlar.sql` | 8 view + 1 materialized view |
-| `sql/06_procedurelar.sql` | 3 procedure |
+| `sql/06_procedurelar.sql` | 4 procedure |
 | `sql/07_indexler.sql` | 10 index |
 | `sql/08_roller_yetkiler.sql` | Roller, GRANT/REVOKE, RLS, RLS yardımcı fonksiyonu |
 | `tests/` | Doğrulama ve test betikleri |
@@ -353,13 +353,14 @@ Ayrıntı: [`viewlar.md`](viewlar.md)
 
 ## 7. Stored procedure'ler
 
-3 procedure (`sql/06_procedurelar.sql`). Hepsi `SECURITY DEFINER` ve `SET search_path = public, pg_temp`.
+4 procedure (`sql/06_procedurelar.sql`). Hepsi `SECURITY DEFINER` ve `SET search_path = public, pg_temp`.
 
 | Procedure | Ne yapar | Kurallar |
 |---|---|---|
 | `sp_kiralama_olustur(p_arac_id, p_musteri_id, p_personel_id, p_baslangic, p_bitis, INOUT p_kiralama_id)` | Kontroller → ücreti hesapla → kiralamayı yaz → bugün başlıyorsa araç `kirada` | 1, 2, 3, 5, 7, 10 |
 | `sp_arac_iade(p_kiralama_id, p_iade_km, p_odeme_yontemi, p_kart_son4)` | Ceza hesapla → kiralamayı kapat → ödemeyi yaz → araç km'sini güncelle → 10.000 km dolduysa araç `bakimda` | 6, 7, 8, 9 |
 | `sp_kiralama_iptal(p_kiralama_id, p_neden)` | Yalnızca başlamamış aktif kiralama; durum `iptal`, araç gerekirse `musait` | 1, 7 |
+| `sp_musteri_ekle(p_tc_no, p_ad, p_soyad, p_dogum_tarihi, p_telefon, p_ehliyet_no, p_ehliyet_tarihi, p_email, INOUT p_musteri_id)` | Biçim ve tarih kontrolü → müşteriyi yaz; tekrar eden TC, e-posta ve ehliyet no UNIQUE ile reddedilir. Personel, `musteri` tablosunda yetkisi olmadan kayıt ekler | — (2 için bilgi verir) |
 
 **`sp_kiralama_olustur` akışından parçalar**
 
@@ -401,7 +402,7 @@ VALUES (..., v_arac.km, v_arac.gunluk_ucret, v_toplam);
 
 **Hata kodları.** Her hata anlamlı bir SQLSTATE taşır; ön yüz mesajı buna göre seçer: `23P01` çakışma, `23514` kural, `42501` yetki, `P0002` bulunamadı, `55000` durum (örn. bakımdaki araç), `22023` geçersiz parametre.
 
-**Testler:** `tests/procedure_testleri.sql`, her senaryo `BEGIN … ROLLBACK` içinde: **32/32 OK**. Kimliğe bağlı senaryolar `tests/yetki_testleri.sh` içinde.
+**Testler:** `tests/procedure_testleri.sql`, her senaryo `BEGIN … ROLLBACK` içinde: **45/45 OK**. Kimliğe bağlı senaryolar `tests/yetki_testleri.sh` içinde.
 
 Ayrıntı: [`procedureler.md`](procedureler.md)
 
@@ -542,7 +543,7 @@ $$;
 
 **Kullanıcı adı neden parametre olarak alınmadı?** `fn_aktif_kullanici_sube_id(p_kullanici)` gibi bir tasarım güvenli olmazdı: RLS politikası parametreyi bir yerden almak zorundadır ve sorguyu çalıştıran herkes fonksiyonu başka bir kullanıcının adıyla çağırıp onun şubesini öğrenebilir, procedure'ler de başka biri adına işlem yapabilirdi. `current_setting('role')` ise ancak gerçekten üyesi olunan bir role `SET ROLE` yapılarak değişir; bunu veritabanı denetler, taklit edilemez.
 
-**Kanıt:** `tests/yetki_testleri.sh`: **55/55 OK**. Her demo kullanıcı hem kendi adıyla hem ön yüz yolundan (`app_kullanici` + `SET ROLE`) test edildi (örn. "`personel_ist` Ankara kiralamasını iade edemez" → RED).
+**Kanıt:** `tests/yetki_testleri.sh`: **60/60 OK**. Her demo kullanıcı hem kendi adıyla hem ön yüz yolundan (`app_kullanici` + `SET ROLE`) test edildi (örn. "`personel_ist` Ankara kiralamasını iade edemez" → RED).
 
 ### 9.4 Maskeleme
 
@@ -610,11 +611,11 @@ Ayrıntı: [`yetkilendirme.md`](yetkilendirme.md) (rol × nesne matrisi, bütün
 |---|---|---|---|---|
 | `/panel` | `v_aktif_kiralamalar`, `v_geciken_iadeler`, `v_musait_araclar`, `v_bakimi_yaklasan_araclar`, `mv_sube_aylik_gelir`, `v_odeme_ozeti` | — | — | Herkes (role göre kartlar) |
 | `/araclar` | `v_musait_araclar` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | — | Yönetici, personel |
-| `/kiralama/yeni` | `v_musait_araclar`, `v_musteri_maskeli` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | `sp_kiralama_olustur` | Yönetici, personel |
+| `/kiralama/yeni` | `v_musait_araclar`, `v_musteri_maskeli` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | `sp_musteri_ekle`, `sp_kiralama_olustur` | Yönetici, personel |
 | `/kiralamalar` | `v_aktif_kiralamalar` | `fn_gecikme_cezasi` | `sp_arac_iade`, `sp_kiralama_iptal` | Yönetici, personel |
 | `/geciken-iadeler` | `v_geciken_iadeler` | `fn_gecikme_cezasi` | `sp_arac_iade` | Yönetici, personel |
 | `/bakim` | `v_bakimi_yaklasan_araclar` | — | — | Yönetici, personel |
-| `/musteriler` | `v_musteri_maskeli`, `v_musteri_kiralama_gecmisi` | (maske fonksiyonları view içinde) | — | Yönetici, personel |
+| `/musteriler` | `v_musteri_maskeli`, `v_musteri_kiralama_gecmisi` | (maske fonksiyonları view içinde) | `sp_musteri_ekle` | Yönetici, personel |
 | `/raporlar` (+ CSV) | `mv_sube_aylik_gelir`, `v_odeme_ozeti` | — | `REFRESH MATERIALIZED VIEW CONCURRENTLY` | Yönetici, muhasebe |
 | `/guvenlik-demo` | `v_musteri_maskeli`, `v_aktif_kiralamalar` | `fn_aktif_kullanici_sube_id` | Reddedilen `INSERT` (ROLLBACK) | Herkes |
 
@@ -694,11 +695,11 @@ Kurulum ve mimari: [`../app/README.md`](../app/README.md)
 
 ### 11.1 Sonuç
 
-Dersin on isterinin hepsi karşılandı ve katalogdan doğrulandı (`docs/kontrol_listesi.md`): 9 tablo, 53 kısıt (5 tür), 29 index, 8 view + 1 MV, 3 procedure, 9 fonksiyon, 4 rol + 4 demo kullanıcı, 7 RLS politikası ve bu nesneleri kullanan bir ön yüz.
+Dersin on isterinin hepsi karşılandı ve katalogdan doğrulandı (`docs/kontrol_listesi.md`): 9 tablo, 53 kısıt (5 tür), 29 index, 8 view + 1 MV, 4 procedure, 9 fonksiyon, 4 rol + 4 demo kullanıcı, 7 RLS politikası ve bu nesneleri kullanan bir ön yüz.
 
 Projenin ana fikri, kuralların **veritabanında** korunmasıdır. Ön yüz bunun kanıtı olarak kullanıldı: menüde gizlenen bir sayfa adres çubuğundan açıldığında, ya da iki sekmede aynı araç kiralandığında, reddeden ön yüz değil veritabanıdır ve ekranda veritabanının gerçek hata kodu görünür.
 
-Doğrulama: sıfırdan kurulum hatasız; veri, fonksiyon ve view testlerinde bütün kontroller 0 hata; procedure testleri 32/32; yetki testleri 55/55; ön yüzde lint ve build temiz.
+Doğrulama: sıfırdan kurulum hatasız; veri, fonksiyon ve view testlerinde bütün kontroller 0 hata; procedure testleri 45/45; yetki testleri 60/60; ön yüzde lint ve build temiz.
 
 ### 11.2 Bilinen sınırlamalar
 

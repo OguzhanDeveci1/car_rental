@@ -38,7 +38,7 @@ Ana mesaj: **Kurallar veritabanında korunur; ön yüz yalnızca bunu gösterir.
 - "Çok şubeli bir araç kiralama işletmesi. 9 tablo; 3NF, hatta BCNF."
 - ER'de göster: `kiralama` merkezde; müşteri ↔ araç çoka çok ilişkisini çözen ve kendi nitelikleri olan bir varlık.
 - Tek bilinçli sapma: `kiralama.gunluk_ucret` tarihsel fiyat. "Araca zam gelince geçmiş sözleşmenin tutarı değişmemeli."
-- Sayılar: 53 kısıt (5 tür), 8 view + 1 MV, 3 procedure, 9 fonksiyon, 29 index, 7 RLS politikası; ~50.000 kiralamalık test verisi.
+- Sayılar: 53 kısıt (5 tür), 8 view + 1 MV, 4 procedure, 9 fonksiyon, 29 index, 7 RLS politikası; ~50.000 kiralamalık test verisi.
 
 ### 1:00–5:00 · Canlı akış (`personel_ist`)
 
@@ -76,7 +76,7 @@ Ana mesaj: **Kurallar veritabanında korunur; ön yüz yalnızca bunu gösterir.
 
 ### 9:00–10:00 · Kapanış
 
-"On isterin hepsi katalogdan doğrulandı (`docs/kontrol_listesi.md`). Test sonuçları: procedure 32/32, yetki 55/55. Bilinen sınırlamalar ve geliştirmeler raporun 11. bölümünde."
+"On isterin hepsi katalogdan doğrulandı (`docs/kontrol_listesi.md`). Test sonuçları: procedure 45/45, yetki 60/60. Bilinen sınırlamalar ve geliştirmeler raporun 11. bölümünde."
 
 ## Olası sorular ve kısa cevaplar
 

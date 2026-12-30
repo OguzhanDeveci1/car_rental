@@ -57,11 +57,11 @@ Her sayfa, oturumdaki kullanıcının personel kaydını (`personel` ⨝ `sube`,
 | `/giris` | `personel`, `sube` (SET ROLE olmadan, `app_kullanici`) | — | Herkes |
 | `/panel` | `v_aktif_kiralamalar`, `v_geciken_iadeler`, `v_musait_araclar`, `v_bakimi_yaklasan_araclar`, `mv_sube_aylik_gelir`, `v_odeme_ozeti` | — | Herkes; her kart ayrı işlemde okunur, rol görmediği kartları almaz |
 | `/araclar` | `v_musait_araclar`, `sube` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | Yönetici, şube personeli |
-| `/kiralama/yeni` | `v_musait_araclar`, `arac` ⨝ `model` ⨝ `marka` ⨝ `sube` (önizleme), `v_musteri_maskeli` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani`, **`CALL sp_kiralama_olustur`** | Yönetici, şube personeli |
+| `/kiralama/yeni` | `v_musait_araclar`, `arac` ⨝ `model` ⨝ `marka` ⨝ `sube` (önizleme), `v_musteri_maskeli` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani`, **`CALL sp_musteri_ekle`**, **`CALL sp_kiralama_olustur`** | Yönetici, şube personeli |
 | `/kiralamalar` | `v_aktif_kiralamalar`, `kiralama` ⨝ `arac` (iade önizlemesi) | `fn_gecikme_cezasi`, **`CALL sp_arac_iade`**, **`CALL sp_kiralama_iptal`** | Yönetici, şube personeli |
 | `/geciken-iadeler` | `v_geciken_iadeler`, `kiralama` ⨝ `arac` (iade önizlemesi) | `fn_gecikme_cezasi`, **`CALL sp_arac_iade`** | Yönetici, şube personeli |
 | `/bakim` | `v_bakimi_yaklasan_araclar` | — | Yönetici, şube personeli |
-| `/musteriler` | `v_musteri_maskeli`, `v_musteri_kiralama_gecmisi` (yalnızca yönetici), `musteri` (maskesiz kayıt, yalnızca yönetici) | — | Yönetici, şube personeli (geçmiş bölümünde veritabanının reddi gösterilir) |
+| `/musteriler` | `v_musteri_maskeli`, `v_musteri_kiralama_gecmisi` (yalnızca yönetici), `musteri` (maskesiz kayıt, yalnızca yönetici) | **`CALL sp_musteri_ekle`** | Yönetici, şube personeli (geçmiş bölümünde veritabanının reddi gösterilir) |
 | `/raporlar` | `mv_sube_aylik_gelir`, `v_odeme_ozeti` | **`REFRESH MATERIALIZED VIEW CONCURRENTLY mv_sube_aylik_gelir`** (yönetici, PG17 `MAINTAIN` yetkisi) | Yönetici, muhasebe |
 | `/raporlar/csv` | `mv_sube_aylik_gelir` | — | Yönetici, muhasebe |
 | `/guvenlik-demo` | A: `musteri` (yonetici1) ve `v_musteri_maskeli` (personel_ist; içinde `fn_maskele_*`). B: `v_aktif_kiralamalar` + `fn_aktif_kullanici_sube_id()` (personel_ist ve personel_ank). C: `musteri` | C: `INSERT INTO kiralama` (seçilen kullanıcıyla; her zaman ROLLBACK) | Herkes |

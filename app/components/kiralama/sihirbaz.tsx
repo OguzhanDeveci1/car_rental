@@ -13,6 +13,7 @@ import { Alan } from "@/components/ortak/form-alanlari";
 import { HataKutusu } from "@/components/ortak/hata-kutusu";
 import { Plaka } from "@/components/ortak/plaka";
 import { SegmentRozeti } from "@/components/ortak/segment-rozeti";
+import { YeniMusteri } from "@/components/musteriler/yeni-musteri";
 import { FiyatOnizleme } from "@/components/araclar/fiyat";
 import { aracOnizle, kiralamaOlusturEylemi, musteriAra } from "@/app/(uygulama)/kiralama/actions";
 import { gunSayisi, para, sayi, tarih } from "@/lib/bicim";
@@ -111,6 +112,11 @@ export function KiralamaSihirbazi({
       clearTimeout(zamanlayici);
     };
   }, [aramaMetni, adim]);
+
+  const musteriSec = (m: MaskeliMusteri) => {
+    setSeciliMusteri(m);
+    form.setValue("musteriId", m.musteri_id, { shouldValidate: true });
+  };
 
   // --- 3. adım: onay (CALL sp_kiralama_olustur)
   const [bekliyor, baslat] = useTransition();
@@ -212,9 +218,13 @@ export function KiralamaSihirbazi({
               setAramaMetni={setAramaMetni}
               musteriler={musteriler}
               seciliId={Number(musteriId)}
-              sec={(m) => {
-                setSeciliMusteri(m);
-                form.setValue("musteriId", m.musteri_id, { shouldValidate: true });
+              bugun={bugun}
+              sec={musteriSec}
+              eklendi={(m) => {
+                // Yeni kayıt hemen listelenir ve seçilir (arama metni aynı kalsa da).
+                setAramaMetni(`${m.ad} ${m.soyad}`);
+                setMusteriler({ durum: "hazir", veri: [m] });
+                musteriSec(m);
               }}
             />
           )}
@@ -373,32 +383,39 @@ function MusteriAdimi({
   setAramaMetni,
   musteriler,
   seciliId,
+  bugun,
   sec,
+  eklendi,
 }: {
   aramaMetni: string;
   setAramaMetni: (v: string) => void;
   musteriler: Yukleme<MaskeliMusteri[]>;
   seciliId: number;
+  bugun: string;
   sec: (m: MaskeliMusteri) => void;
+  eklendi: (m: MaskeliMusteri) => void;
 }) {
   return (
     <div className="mt-4">
-      <div role="search" className="relative">
-        <label htmlFor="s-musteri-ara" className="text-sm font-medium">
-          Müşteri ara (ad ya da soyad)
-        </label>
-        <Search aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-3 size-4 text-taupe" />
-        <Input
-          id="s-musteri-ara"
-          type="search"
-          value={aramaMetni}
-          onChange={(e) => setAramaMetni(e.target.value)}
-          placeholder="Örn. Yılmaz"
-          autoComplete="off"
-          spellCheck={false}
-          className="mt-1.5 pl-9"
-          autoFocus
-        />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <div role="search" className="relative min-w-0 flex-1">
+          <label htmlFor="s-musteri-ara" className="text-sm font-medium">
+            Müşteri ara (ad ya da soyad)
+          </label>
+          <Search aria-hidden="true" className="pointer-events-none absolute bottom-2.5 left-3 size-4 text-taupe" />
+          <Input
+            id="s-musteri-ara"
+            type="search"
+            value={aramaMetni}
+            onChange={(e) => setAramaMetni(e.target.value)}
+            placeholder="Örn. Yılmaz"
+            autoComplete="off"
+            spellCheck={false}
+            className="mt-1.5 pl-9"
+            autoFocus
+          />
+        </div>
+        <YeniMusteri bugun={bugun} eklendi={eklendi} variant="outline" />
       </div>
       <p className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
         <ShieldAlert aria-hidden="true" className="size-3.5 text-taupe" />
@@ -415,7 +432,7 @@ function MusteriAdimi({
         {musteriler.durum === "hata" && <HataKutusu hata={musteriler.hata} />}
         {musteriler.durum === "hazir" && musteriler.veri.length === 0 && (
           <p className="rounded-lg border border-dashed border-kum px-3 py-6 text-center text-sm text-muted-foreground">
-            &quot;{aramaMetni}&quot; ile eşleşen müşteri yok. Yalnızca ad ya da soyadın bir kısmını yazmayı deneyin.
+            &quot;{aramaMetni}&quot; ile eşleşen müşteri yok. Adın bir kısmını yazmayı deneyin ya da &quot;Yeni müşteri&quot; ile kaydedin.
           </p>
         )}
         {musteriler.durum === "hazir" && musteriler.veri.length > 0 && (

@@ -6,11 +6,12 @@ import { Input } from "@/components/ui/input";
 import { BosDurum } from "@/components/ortak/bos-durum";
 import { HataKutusu } from "@/components/ortak/hata-kutusu";
 import { KodBlogu } from "@/components/ortak/kod-blogu";
+import { YeniMusteri } from "@/components/musteriler/yeni-musteri";
 import { SayfaBasligi } from "@/components/ortak/sayfa-basligi";
 import { segmentEtiketi } from "@/components/ortak/segment-rozeti";
 import { YetkiYok } from "@/components/ortak/yetki-yok";
 import { oturumuZorunluKil } from "@/lib/auth/oturum";
-import { para, sayi, tarih } from "@/lib/bicim";
+import { bugunISO, para, sayi, tarih } from "@/lib/bicim";
 import type { Okuma } from "@/lib/sorgular/oku";
 import { rolIleOku } from "@/lib/sorgular/oku";
 import {
@@ -63,7 +64,8 @@ export default async function MusterilerSayfasi({ searchParams }: PageProps<"/mu
             ? "Liste maskeli view'dan gelir. Yönetici, detayda maskesiz kaydı da görebilir (musteri tablosunda SELECT yetkisi yalnızca rol_yonetici'de)."
             : "Kimlik ve iletişim bilgileri maskelidir. Şube personelinin musteri tablosuna doğrudan erişimi yoktur; yalnızca v_musteri_maskeli view'ını okuyabilir."
         }
-        nesneler={["v_musteri_maskeli", "v_musteri_kiralama_gecmisi", "fn_maskele_tc", "fn_maskele_telefon", "fn_maskele_email", ...(yonetici ? ["musteri"] : [])]}
+        nesneler={["v_musteri_maskeli", "v_musteri_kiralama_gecmisi", "fn_maskele_tc", "fn_maskele_telefon", "fn_maskele_email", "sp_musteri_ekle", ...(yonetici ? ["musteri"] : [])]}
+        eylem={<YeniMusteri bugun={bugunISO()} />}
       />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -78,7 +80,7 @@ export default async function MusterilerSayfasi({ searchParams }: PageProps<"/mu
                   Ad ya da soyad
                 </label>
                 <Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-taupe" />
-                <Input id="musteri-q" name="q" type="search" defaultValue={q} placeholder="Ad ya da soyad…" autoComplete="off" spellCheck={false} className="pl-9" />
+                <Input key={q} id="musteri-q" name="q" type="search" defaultValue={q} placeholder="Ad ya da soyad…" autoComplete="off" spellCheck={false} className="pl-9" />
               </div>
               <Button type="submit">Ara</Button>
             </form>
@@ -178,7 +180,7 @@ function MusteriDetayi({
         <dl className="mt-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
           <Bilgi etiket="TC kimlik no" deger={m.tc_no_maskeli} mono />
           <Bilgi etiket="Telefon" deger={m.telefon_maskeli} mono />
-          <Bilgi etiket="E-posta" deger={m.email_maskeli} mono />
+          <Bilgi etiket="E-posta" deger={m.email_maskeli ?? "—"} mono />
           <Bilgi etiket="Ehliyet no" deger={m.ehliyet_no} mono />
           <Bilgi etiket="Yaş" deger={`${m.yas}`} />
           <Bilgi etiket="Ehliyet süresi" deger={`${m.ehliyet_yili} yıl`} />
@@ -236,7 +238,7 @@ function MusteriDetayi({
             <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
               <Bilgi etiket="TC kimlik no" deger={ham.veri.tc_no} mono />
               <Bilgi etiket="Telefon" deger={ham.veri.telefon} mono />
-              <Bilgi etiket="E-posta" deger={ham.veri.email} mono />
+              <Bilgi etiket="E-posta" deger={ham.veri.email ?? "—"} mono />
               <Bilgi etiket="Ehliyet no" deger={ham.veri.ehliyet_no} mono />
               <Bilgi etiket="Doğum tarihi" deger={tarih(ham.veri.dogum_tarihi)} />
               <Bilgi etiket="Ehliyet tarihi" deger={tarih(ham.veri.ehliyet_tarihi)} />

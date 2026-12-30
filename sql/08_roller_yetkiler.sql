@@ -315,7 +315,8 @@ GRANT SELECT (personel_id, sube_id, ad, soyad) ON personel TO rol_sube_personeli
 -- Yazma yalnızca procedure'lerle (SECURITY DEFINER, 06)
 GRANT EXECUTE ON PROCEDURE sp_kiralama_olustur(INTEGER, INTEGER, INTEGER, DATE, DATE, INTEGER),
                            sp_arac_iade(INTEGER, INTEGER, TEXT, TEXT),
-                           sp_kiralama_iptal(INTEGER, TEXT)
+                           sp_kiralama_iptal(INTEGER, TEXT),
+                           sp_musteri_ekle(TEXT, TEXT, TEXT, DATE, TEXT, TEXT, DATE, TEXT, INTEGER)
       TO rol_sube_personeli;
 GRANT EXECUTE ON FUNCTION fn_maskele_tc(TEXT), fn_maskele_telefon(TEXT), fn_maskele_email(TEXT),
                           fn_gecikme_cezasi(INTEGER, DATE),            -- v_geciken_iadeler
@@ -355,7 +356,8 @@ GRANT SELECT ON arac, model, marka, sube, kiralama, bakim TO app_kullanici;
 GRANT SELECT (personel_id, sube_id, ad, soyad, db_kullanici) ON personel TO app_kullanici;
 GRANT EXECUTE ON PROCEDURE sp_kiralama_olustur(INTEGER, INTEGER, INTEGER, DATE, DATE, INTEGER),
                            sp_arac_iade(INTEGER, INTEGER, TEXT, TEXT),
-                           sp_kiralama_iptal(INTEGER, TEXT)
+                           sp_kiralama_iptal(INTEGER, TEXT),
+                           sp_musteri_ekle(TEXT, TEXT, TEXT, DATE, TEXT, TEXT, DATE, TEXT, INTEGER)
       TO app_kullanici;
 GRANT EXECUTE ON FUNCTION fn_maskele_tc(TEXT), fn_maskele_telefon(TEXT), fn_maskele_email(TEXT),
                           fn_gecikme_cezasi(INTEGER, DATE), fn_arac_musait_mi(INTEGER, DATE, DATE),

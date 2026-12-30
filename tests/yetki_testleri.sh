@@ -117,6 +117,9 @@ echo
 # Şube listesini ve kayıt sayısını tek satırda veren yardımcı sorgu
 subeler() { echo "SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM $1;"; }
 
+# Yeni müşteri (ROLLBACK ile geri alınır): 10 yıllık ehliyetli, 35 yaşında
+YENI_MUSTERI="'19999999970', 'Test', 'Musteri', (current_date - INTERVAL '35 years')::date, '05320000000', 'TEST-YETKI', (current_date - INTERVAL '10 years')::date, NULL, NULL"
+
 # ---------------- personel_ist ----------------
 kontrol personel_ist "musteri tablosu doğrudan" RED "permission denied for table musteri" \
   "SELECT * FROM musteri LIMIT 1;"
@@ -142,6 +145,11 @@ kontrol personel_ist "Ankara kiralamasını RLS ile görme" IZIN '^0$' \
   "SELECT count(*) FROM kiralama WHERE kiralama_id = $ANK_KIRALAMA;"
 kontrol personel_ist "Ankara kiralamasını iade (procedure RLS'i atlar, kendi kontrolü reddeder)" RED "başka bir şubeye ait" \
   "CALL sp_arac_iade($ANK_KIRALAMA, $ANK_KM, 'nakit');"
+
+kontrol personel_ist "musteri'ye doğrudan INSERT" RED "permission denied for table musteri" \
+  "INSERT INTO musteri (tc_no, ad, soyad, dogum_tarihi, telefon, ehliyet_no, ehliyet_tarihi) VALUES ('19999999970', 'A', 'B', '1990-01-01', '05320000000', 'TEST-YETKI', '2015-01-01');"
+kontrol personel_ist "müşteri ekleme (procedure)" IZIN '^[0-9]+$' \
+  "BEGIN; CALL sp_musteri_ekle($YENI_MUSTERI); ROLLBACK;"
 
 # ---------------- personel_ank ----------------
 kontrol personel_ank "v_aktif_kiralamalar: yalnızca Ankara (şube 2)" IZIN '^subeler=2 kayit=[1-9]' "$(subeler v_aktif_kiralamalar)"
@@ -170,6 +178,9 @@ kontrol muhasebe1 "v_aktif_kiralamalar (yetki yok)" RED "permission denied for v
   "SELECT count(*) FROM v_aktif_kiralamalar;"
 kontrol muhasebe1 "kiralama procedure'ü (yetki yok)" RED "permission denied for procedure sp_kiralama_olustur" \
   "CALL sp_kiralama_olustur($IST_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL);"
+
+kontrol muhasebe1 "müşteri ekleme procedure'ü (yetki yok)" RED "permission denied for procedure sp_musteri_ekle" \
+  "CALL sp_musteri_ekle($YENI_MUSTERI);"
 
 # ---------------- yonetici1 ----------------
 kontrol yonetici1 "musteri: ham TC no görünür" IZIN '^[1-9][0-9]{10}\|' \
@@ -219,6 +230,10 @@ kontrol app_kullanici "→muhasebe1: v_aktif_kiralamalar (yetki yok)" RED "permi
   "$(rol muhasebe1 "SELECT count(*) FROM v_aktif_kiralamalar;")"
 kontrol app_kullanici "→muhasebe1: kiralama procedure'ü (yetki yok)" RED "permission denied for procedure sp_kiralama_olustur" \
   "$(rol muhasebe1 "CALL sp_kiralama_olustur($IST_ARAC, $MUSTERI, $PERSONEL_IST, current_date, current_date + 3, NULL);")"
+kontrol app_kullanici "→personel_ist: müşteri ekleme, eklenen kayıt maskeli" IZIN '^199\*+70$' \
+  "$(rol personel_ist "CALL sp_musteri_ekle($YENI_MUSTERI); SELECT tc_no_maskeli FROM v_musteri_maskeli ORDER BY musteri_id DESC LIMIT 1;")"
+kontrol app_kullanici "→muhasebe1: müşteri ekleme (yetki yok)" RED "permission denied for procedure sp_musteri_ekle" \
+  "$(rol muhasebe1 "CALL sp_musteri_ekle($YENI_MUSTERI);")"
 kontrol app_kullanici "→yonetici1: musteri ham TC no" IZIN '^[1-9][0-9]{10}$' \
   "$(rol yonetici1 "SELECT tc_no FROM musteri LIMIT 1;")"
 kontrol app_kullanici "→yonetici1: Ankara kiralamasını iade" IZIN '^iade=tamam$' \

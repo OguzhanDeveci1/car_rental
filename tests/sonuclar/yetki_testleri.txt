@@ -36,8 +36,8 @@
 
 === [OK] personel_ist — kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | 50564
-  | NOTICE:  Kiralama #50564 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | 50573
+  | NOTICE:  Kiralama #50573 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] personel_ist — Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL);
@@ -60,6 +60,15 @@
   | ERROR:  Kiralama #49339 başka bir şubeye ait; yalnızca kendi şubenizin kiralamalarında işlem yapabilirsiniz.
   | HINT:  Kural 7.
   | CONTEXT:  PL/pgSQL function sp_arac_iade(integer,integer,text,text) line 52 at RAISE
+
+=== [OK] personel_ist — musteri'ye doğrudan INSERT (beklenen: RED, desen: permission denied for table musteri)
+  SQL> INSERT INTO musteri (tc_no, ad, soyad, dogum_tarihi, telefon, ehliyet_no, ehliyet_tarihi) VALUES ('19999999970', 'A', 'B', '1990-01-01', '05320000000', 'TEST-YETKI', '2015-01-01');
+  | ERROR:  permission denied for table musteri
+
+=== [OK] personel_ist — müşteri ekleme (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
+  SQL> BEGIN; CALL sp_musteri_ekle('19999999970', 'Test', 'Musteri', (current_date - INTERVAL '35 years')::date, '05320000000', 'TEST-YETKI', (current_date - INTERVAL '10 years')::date, NULL, NULL); ROLLBACK;
+  | NOTICE:  Müşteri #10008 kaydedildi: Test Musteri.
+  | 10008
 
 === [OK] personel_ank — v_aktif_kiralamalar: yalnızca Ankara (şube 2) (beklenen: IZIN, desen: ^subeler=2 kayit=[1-9])
   SQL> SELECT 'subeler=' || coalesce(string_agg(DISTINCT sube_id::text, ',' ORDER BY sube_id::text), '-') || ' kayit=' || count(*) FROM v_aktif_kiralamalar;
@@ -121,6 +130,10 @@
   SQL> CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL);
   | ERROR:  permission denied for procedure sp_kiralama_olustur
 
+=== [OK] muhasebe1 — müşteri ekleme procedure'ü (yetki yok) (beklenen: RED, desen: permission denied for procedure sp_musteri_ekle)
+  SQL> CALL sp_musteri_ekle('19999999970', 'Test', 'Musteri', (current_date - INTERVAL '35 years')::date, '05320000000', 'TEST-YETKI', (current_date - INTERVAL '10 years')::date, NULL, NULL);
+  | ERROR:  permission denied for procedure sp_musteri_ekle
+
 === [OK] yonetici1 — musteri: ham TC no görünür (beklenen: IZIN, desen: ^[1-9][0-9]{10}\|)
   SQL> SELECT tc_no, telefon, email FROM musteri ORDER BY musteri_id LIMIT 1;
   | 39482092722|0535 989 57 45|fatma.simsek1@example.com
@@ -160,8 +173,8 @@
 
 === [OK] app_kullanici — CALL sp_kiralama_olustur (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | 50565
-  | NOTICE:  Kiralama #50565 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | 50574
+  | NOTICE:  Kiralama #50574 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
 
 === [OK] app_kullanici — v_musteri_maskeli (beklenen: IZIN, desen: \*)
   SQL> SELECT tc_no_maskeli FROM v_musteri_maskeli LIMIT 1;
@@ -193,8 +206,8 @@
 
 === [OK] app_kullanici — →personel_ist: kendi şubesinde kiralama (procedure) (beklenen: IZIN, desen: ^[0-9]+$)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
-  | NOTICE:  Kiralama #50566 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
-  | 50566
+  | NOTICE:  Kiralama #50575 oluşturuldu: 34 TJF 358 plakalı araç, 30.12.2026 – 02.01.2027 (3 gün), günlük 2450.00 TL, indirim %0, toplam 7350.00 TL.
+  | 50575
 
 === [OK] app_kullanici — →personel_ist: Ankara aracını kiralama (beklenen: RED, desen: kendi şubesindeki araçları)
   SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_kiralama_olustur(62, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
@@ -221,6 +234,16 @@
 === [OK] app_kullanici — →muhasebe1: kiralama procedure'ü (yetki yok) (beklenen: RED, desen: permission denied for procedure sp_kiralama_olustur)
   SQL> BEGIN; SET LOCAL ROLE muhasebe1; CALL sp_kiralama_olustur(6, 1, 3, current_date, current_date + 3, NULL); ROLLBACK;
   | ERROR:  permission denied for procedure sp_kiralama_olustur
+
+=== [OK] app_kullanici — →personel_ist: müşteri ekleme, eklenen kayıt maskeli (beklenen: IZIN, desen: ^199\*+70$)
+  SQL> BEGIN; SET LOCAL ROLE personel_ist; CALL sp_musteri_ekle('19999999970', 'Test', 'Musteri', (current_date - INTERVAL '35 years')::date, '05320000000', 'TEST-YETKI', (current_date - INTERVAL '10 years')::date, NULL, NULL); SELECT tc_no_maskeli FROM v_musteri_maskeli ORDER BY musteri_id DESC LIMIT 1; ROLLBACK;
+  | 10009
+  | NOTICE:  Müşteri #10009 kaydedildi: Test Musteri.
+  | 199******70
+
+=== [OK] app_kullanici — →muhasebe1: müşteri ekleme (yetki yok) (beklenen: RED, desen: permission denied for procedure sp_musteri_ekle)
+  SQL> BEGIN; SET LOCAL ROLE muhasebe1; CALL sp_musteri_ekle('19999999970', 'Test', 'Musteri', (current_date - INTERVAL '35 years')::date, '05320000000', 'TEST-YETKI', (current_date - INTERVAL '10 years')::date, NULL, NULL); ROLLBACK;
+  | ERROR:  permission denied for procedure sp_musteri_ekle
 
 === [OK] app_kullanici — →yonetici1: musteri ham TC no (beklenen: IZIN, desen: ^[1-9][0-9]{10}$)
   SQL> BEGIN; SET LOCAL ROLE yonetici1; SELECT tc_no FROM musteri LIMIT 1; ROLLBACK;

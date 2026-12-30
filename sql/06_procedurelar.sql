@@ -4,8 +4,9 @@
 -- Veritabanı: PostgreSQL
 -- =============================================================
 --
--- İster 6 : En az 2 stored procedure. Bu dosyada 3 procedure:
---             sp_kiralama_olustur, sp_arac_iade, sp_kiralama_iptal
+-- İster 6 : En az 2 stored procedure. Bu dosyada 4 procedure:
+--             sp_kiralama_olustur, sp_arac_iade, sp_kiralama_iptal,
+--             sp_musteri_ekle
 -- Kurallar: 1, 2, 3, 6, 7, 8, 9, 10 (her procedure'ün başında ayrıntılı)
 --
 -- -------------------------------------------------------------
@@ -557,6 +558,131 @@ COMMENT ON PROCEDURE sp_kiralama_iptal(INTEGER, TEXT) IS
 'İster 6 · Kural 1, 7: başlamamış aktif kiralamayı iptal eder, nedeni kaydeder; gerekiyorsa araç durumunu müsait yapar, alınmış ödeme varsa bildirir. SECURITY DEFINER.';
 
 
+
+-- -------------------------------------------------------------
+-- sp_musteri_ekle — yeni müşteri kaydı
+-- İster 6 (procedure), İster 9 (musteri tablosuna yetki vermeden yazma)
+-- Şube personelinin musteri tablosunda hiçbir yetkisi yoktur; müşteriyi
+-- yalnızca bu procedure ile ekler, yalnızca maskeli view'dan görür.
+-- Tekrarı UNIQUE kısıtları (uq_musteri_*) engeller; procedure onların
+-- hatasını Türkçe mesaja çevirir.
+-- Kural 2 (21 yaş, 2 yıllık ehliyet) kaydı engellemez, çünkü kiralamanın
+-- başladığı güne göre denetlenir (sp_kiralama_olustur). Burada bilgi verilir.
+-- -------------------------------------------------------------
+CREATE PROCEDURE sp_musteri_ekle(
+    p_tc_no          TEXT,
+    p_ad             TEXT,
+    p_soyad          TEXT,
+    p_dogum_tarihi   DATE,
+    p_telefon        TEXT,
+    p_ehliyet_no     TEXT,
+    p_ehliyet_tarihi DATE,
+    p_email          TEXT DEFAULT NULL,
+    INOUT p_musteri_id INTEGER DEFAULT NULL
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+    v_oturum     personel%ROWTYPE;
+    v_tc         TEXT := btrim(p_tc_no);
+    v_ad         TEXT := btrim(p_ad);
+    v_soyad      TEXT := btrim(p_soyad);
+    v_ehliyet_no TEXT := btrim(p_ehliyet_no);
+    v_email      TEXT := nullif(lower(btrim(p_email)), '');       -- boş e-posta NULL olur
+    v_telefon    TEXT := regexp_replace(p_telefon, '[^0-9]', '', 'g');
+    v_kisit      TEXT;
+BEGIN
+    -- 1) Yetki: muhasebe müşteri ekleyemez (EXECUTE yetkisi de yoktur, 08)
+    v_oturum := fn_oturum_personeli();
+    IF v_oturum.rol = 'muhasebe' THEN
+        RAISE EXCEPTION 'Muhasebe personeli müşteri ekleyemez.'
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+
+    -- 2) Zorunlu alanlar
+    IF nullif(v_tc, '') IS NULL OR nullif(v_ad, '') IS NULL OR nullif(v_soyad, '') IS NULL
+       OR nullif(v_telefon, '') IS NULL OR nullif(v_ehliyet_no, '') IS NULL
+       OR p_dogum_tarihi IS NULL OR p_ehliyet_tarihi IS NULL THEN
+        RAISE EXCEPTION 'TC no, ad, soyad, doğum tarihi, telefon, ehliyet no ve ehliyet tarihi boş bırakılamaz.'
+            USING ERRCODE = 'null_value_not_allowed';
+    END IF;
+
+    IF length(v_ad) > 50 OR length(v_soyad) > 50 OR length(v_ehliyet_no) > 20 OR length(v_email) > 150 THEN
+        RAISE EXCEPTION 'Ad ve soyad en fazla 50, ehliyet no 20, e-posta 150 karakter olabilir.'
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+
+    -- 3) Biçim kontrolleri (tabloda da CHECK ile korunur: chk_musteri_*)
+    IF v_tc !~ '^[1-9][0-9]{10}$' THEN
+        RAISE EXCEPTION 'TC kimlik numarası 11 haneli olmalı ve 0 ile başlamamalıdır.'
+            USING ERRCODE = 'check_violation';
+    END IF;
+
+    IF v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
+        RAISE EXCEPTION 'E-posta adresi geçersiz.'
+            USING ERRCODE = 'check_violation',
+                  HINT    = 'Örnek: ad.soyad@ornek.com';
+    END IF;
+
+    -- Telefon tek biçimde saklanır: 0XXXXXXXXXX (+90 ve baştaki 0 eksikliği düzeltilir)
+    v_telefon := CASE
+                     WHEN v_telefon ~ '^90[0-9]{10}$'   THEN substr(v_telefon, 3)
+                     WHEN v_telefon ~ '^0[0-9]{10}$'    THEN substr(v_telefon, 2)
+                     ELSE v_telefon
+                 END;
+    IF v_telefon !~ '^[1-9][0-9]{9}$' THEN
+        RAISE EXCEPTION 'Telefon numarası geçersiz.'
+            USING ERRCODE = 'invalid_parameter_value',
+                  HINT    = 'Örnek: 0532 123 45 67';
+    END IF;
+    v_telefon := '0' || v_telefon;
+
+    -- 4) Tarihler
+    IF p_dogum_tarihi > current_date OR p_ehliyet_tarihi > current_date THEN
+        RAISE EXCEPTION 'Doğum tarihi ve ehliyet tarihi gelecekte olamaz.'
+            USING ERRCODE = 'invalid_parameter_value';
+    END IF;
+
+    IF p_ehliyet_tarihi < p_dogum_tarihi + INTERVAL '18 years' THEN
+        RAISE EXCEPTION 'Ehliyet, müşteri 18 yaşına girmeden alınmış görünüyor.'
+            USING ERRCODE = 'check_violation',
+                  HINT    = 'Doğum tarihini ve ehliyet tarihini kontrol edin.';
+    END IF;
+
+    -- 5) Kayıt (kayit_tarihi DEFAULT current_date)
+    BEGIN
+        INSERT INTO musteri (tc_no, ad, soyad, dogum_tarihi, telefon, email, ehliyet_no, ehliyet_tarihi)
+        VALUES (v_tc, v_ad, v_soyad, p_dogum_tarihi, v_telefon, v_email, v_ehliyet_no, p_ehliyet_tarihi)
+        RETURNING musteri_id INTO p_musteri_id;
+    EXCEPTION WHEN unique_violation THEN
+        GET STACKED DIAGNOSTICS v_kisit = CONSTRAINT_NAME;
+        RAISE EXCEPTION '%', CASE v_kisit
+                WHEN 'uq_musteri_tc_no'      THEN 'Bu TC kimlik numarası başka bir müşteride kayıtlı.'
+                WHEN 'uq_musteri_email'      THEN 'Bu e-posta başka bir müşteride kayıtlı.'
+                WHEN 'uq_musteri_ehliyet_no' THEN 'Bu ehliyet numarası başka bir müşteride kayıtlı.'
+                ELSE 'Bu müşteri zaten kayıtlı.'
+            END
+            USING ERRCODE = 'unique_violation', CONSTRAINT = v_kisit;
+    END;
+
+    RAISE NOTICE 'Müşteri #% kaydedildi: % %.', p_musteri_id, v_ad, v_soyad;
+
+    -- 6) Kural 2 bilgisi
+    IF p_dogum_tarihi + INTERVAL '21 years' > current_date
+       OR p_ehliyet_tarihi + INTERVAL '2 years' > current_date THEN
+        RAISE NOTICE 'Kural 2: müşteri % tarihinden itibaren araç kiralayabilir.',
+                     to_char(GREATEST(p_dogum_tarihi + INTERVAL '21 years',
+                                      p_ehliyet_tarihi + INTERVAL '2 years'), 'DD.MM.YYYY');
+    END IF;
+END;
+$$;
+
+COMMENT ON PROCEDURE sp_musteri_ekle(TEXT, TEXT, TEXT, DATE, TEXT, TEXT, DATE, TEXT, INTEGER) IS
+'İster 6, 9: yeni müşteri kaydı. Zorunlu alan, biçim ve tarih kontrolü; TC, e-posta ve ehliyet no tekrarı UNIQUE ile reddedilir. Oluşan musteri_id INOUT parametresiyle döner. SECURITY DEFINER.';
+
+
 -- =============================================================
 -- EXECUTE yetkisi
 -- Procedure'ler oluşturulunca EXECUTE yetkisi varsayılan olarak PUBLIC'e
@@ -566,3 +692,4 @@ COMMENT ON PROCEDURE sp_kiralama_iptal(INTEGER, TEXT) IS
 REVOKE EXECUTE ON PROCEDURE sp_kiralama_olustur(INTEGER, INTEGER, INTEGER, DATE, DATE, INTEGER) FROM PUBLIC;
 REVOKE EXECUTE ON PROCEDURE sp_arac_iade(INTEGER, INTEGER, TEXT, TEXT) FROM PUBLIC;
 REVOKE EXECUTE ON PROCEDURE sp_kiralama_iptal(INTEGER, TEXT) FROM PUBLIC;
+REVOKE EXECUTE ON PROCEDURE sp_musteri_ekle(TEXT, TEXT, TEXT, DATE, TEXT, TEXT, DATE, TEXT, INTEGER) FROM PUBLIC;

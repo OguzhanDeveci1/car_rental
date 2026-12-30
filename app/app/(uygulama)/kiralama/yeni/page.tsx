@@ -32,8 +32,8 @@ export default async function YeniKiralamaSayfasi({ searchParams }: PageProps<"/
     <>
       <SayfaBasligi
         baslik="Yeni kiralama"
-        aciklama="Araç ve tarihleri seçin, müşteriyi bulun, özeti onaylayın. Kayıt sp_kiralama_olustur procedure'ü ile oluşturulur; kurallar veritabanında denetlenir."
-        nesneler={["v_musait_araclar", "fn_arac_musait_mi", "fn_kiralama_ucreti", "v_musteri_maskeli", "sp_kiralama_olustur"]}
+        aciklama="Araç ve tarihleri seçin, müşteriyi bulun ya da yeni kaydedin, özeti onaylayın. Kayıt sp_kiralama_olustur procedure'ü ile oluşturulur; kurallar veritabanında denetlenir."
+        nesneler={["v_musait_araclar", "fn_arac_musait_mi", "fn_kiralama_ucreti", "v_musteri_maskeli", "sp_musteri_ekle", "sp_kiralama_olustur"]}
       />
       {gorunmeyenArac && (
         <HataKutusu

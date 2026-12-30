@@ -70,6 +70,7 @@ const KISIT_MESAJLARI: Record<string, string> = {
   uq_arac_plaka: "Bu plaka başka bir araçta kayıtlı.",
   uq_musteri_tc_no: "Bu TC kimlik numarası başka bir müşteride kayıtlı.",
   uq_musteri_email: "Bu e-posta başka bir müşteride kayıtlı.",
+  uq_musteri_ehliyet_no: "Bu ehliyet numarası başka bir müşteride kayıtlı.",
 };
 
 /** "permission denied for table musteri" → nesne türü ve adı */

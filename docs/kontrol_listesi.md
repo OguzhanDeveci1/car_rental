@@ -17,7 +17,7 @@ Get-Content tests\kontrol_listesi.sql | docker compose exec -T db psql -X -q -U 
 | 3 | Anahtar ve veri bütünlüğü stratejisi | IDENTITY PK, isimli FK, silme kuralları | 9 IDENTITY PK, 9 FK hepsi `ON DELETE RESTRICT` | ✔ | `sql/01_tablolar.sql`, `sql/02_kisitlar.sql`, `docs/er_diyagrami.md` |
 | 4 | Kısıt | ≥ 5 kısıt, ≥ 3 tür | **53 kısıt, 5 tür** (+ 59 NOT NULL, 7 DEFAULT) | ✔ | `sql/02_kisitlar.sql`, `sql/01_tablolar.sql` |
 | 5 | Sorgu performansı | index türleri + MV + önce/sonra ölçümü | 29 index (10'u 07'de); B-tree, composite, partial, GiST, unique; 1 MV | ✔ | `sql/07_indexler.sql`, `sql/05_viewlar.sql`, `perf/`, `docs/performans.md` |
-| 6 | Stored procedure | ≥ 2 | **3** | ✔ | `sql/06_procedurelar.sql`, `docs/procedureler.md` |
+| 6 | Stored procedure | ≥ 2 | **4** | ✔ | `sql/06_procedurelar.sql`, `docs/procedureler.md` |
 | 7 | View | ≥ 5 | **8 view + 1 materialized view** | ✔ | `sql/05_viewlar.sql`, `docs/viewlar.md` |
 | 8 | Kullanıcı tanımlı fonksiyon | ≥ 2 | **9** (8'i 04'te, 1'i 08'de) | ✔ | `sql/04_fonksiyonlar.sql`, `sql/08_roller_yetkiler.sql` |
 | 9 | Yetkilendirme ve maskeleme | roller, GRANT/REVOKE, RLS, maske | 3 grup rolü, 1 uygulama rolü, 4 demo kullanıcı, 7 RLS politikası, 3 maske fonksiyonu, 2 maskeli view | ✔ | `sql/08_roller_yetkiler.sql`, `docs/yetkilendirme.md`, `tests/yetki_testleri.sh` |
@@ -31,8 +31,8 @@ Get-Content tests\kontrol_listesi.sql | docker compose exec -T db psql -X -q -U 
 | Test verisi ve iş kuralları | 14 `_hata` sütununun hepsi 0 | `tests/veri_dogrulama.sql` |
 | Fonksiyonlar | Bütün `sonuc` sütunları OK; hata durumları beklenen SQLSTATE ile (`P0002`, `22004`) | `tests/fonksiyon_testleri.sql` |
 | View'lar | 21 `_hata` sütununun hepsi 0; MV ile view aynı sonucu veriyor; CONCURRENTLY yenileme başarılı | `tests/view_testleri.sql` |
-| Procedure'ler | **32/32 OK** | `tests/procedure_testleri.sql` |
-| Yetki ve RLS | **55/55 OK** (demo kullanıcıların kendi adıyla ve ön yüz yolu `app_kullanici` + `SET ROLE` ile) | `tests/yetki_testleri.sh`, `tests/sonuclar/yetki_ozet.md` |
+| Procedure'ler | **45/45 OK** | `tests/procedure_testleri.sql` |
+| Yetki ve RLS | **60/60 OK** (demo kullanıcıların kendi adıyla ve ön yüz yolu `app_kullanici` + `SET ROLE` ile) | `tests/yetki_testleri.sh`, `tests/sonuclar/yetki_ozet.md` |
 | Ön yüz | `npm run lint` 0 bulgu, `npm run build` başarılı; uçtan uca akışlar tarayıcıda denendi | `app/`, `docs/ekran_goruntuleri/` |
 
 ## İster 1 — Tablolar: 9 ✔
@@ -82,13 +82,14 @@ Bunlara ek olarak kolon düzeyinde **59 NOT NULL** ve **7 DEFAULT** (`durum`, `c
 | `v_sube_aylik_gelir` | | | Gelir raporu (güncel) |
 | `mv_sube_aylik_gelir` | — | — | **Materialized view** (aynı tanım, önceden hesaplanmış) |
 
-## İster 6 — Procedure'ler: 3 ✔
+## İster 6 — Procedure'ler: 4 ✔
 
 | Procedure | Parametreler | Güvenlik |
 |---|---|---|
 | `sp_kiralama_olustur` | `p_arac_id, p_musteri_id, p_personel_id, p_baslangic, p_bitis, INOUT p_kiralama_id` | SECURITY DEFINER |
 | `sp_arac_iade` | `p_kiralama_id, p_iade_km, p_odeme_yontemi, p_kart_son4` | SECURITY DEFINER |
 | `sp_kiralama_iptal` | `p_kiralama_id, p_neden` | SECURITY DEFINER |
+| `sp_musteri_ekle` | `p_tc_no, p_ad, p_soyad, p_dogum_tarihi, p_telefon, p_ehliyet_no, p_ehliyet_tarihi, p_email, INOUT p_musteri_id` | SECURITY DEFINER |
 
 ## İster 8 — Kullanıcı tanımlı fonksiyonlar: 9 ✔
 
@@ -132,7 +133,7 @@ Bunlara ek olarak kolon düzeyinde **59 NOT NULL** ve **7 DEFAULT** (`durum`, `c
 
 - `musteri` tablosunda SELECT yetkisi **yalnızca** `rol_yonetici`'de (katalogda doğrulandı). Diğer roller müşteriyi `v_musteri_maskeli` üzerinden görür.
 - Hiçbir rol (yönetici dışında) tablolara INSERT/UPDATE/DELETE yapamaz; yazma yalnızca procedure'lerle olur.
-- EXECUTE: 3 procedure ve hesap/maske fonksiyonları yönetici, şube personeli ve `app_kullanici`'de; `fn_oturum_personeli` yalnızca yöneticide (procedure'ler içinden sahibinin yetkisiyle çağrılır); `fn_aktif_kullanici_sube_id` yönetici ve şube personelinde. PUBLIC'ten hepsi geri alındı.
+- EXECUTE: 4 procedure ve hesap/maske fonksiyonları yönetici, şube personeli ve `app_kullanici`'de; `fn_oturum_personeli` yalnızca yöneticide (procedure'ler içinden sahibinin yetkisiyle çağrılır); `fn_aktif_kullanici_sube_id` yönetici ve şube personelinde. PUBLIC'ten hepsi geri alındı.
 
 ### RLS: 2 tabloda 7 politika
 
@@ -159,13 +160,13 @@ Bu tablo `app/README.md`'deki tabloyla karşılaştırıldı. Her sayfanın impo
 | `/giris` | — (`personel`, `sube`; `app_kullanici` ile) | — | — |
 | `/panel` | `v_aktif_kiralamalar`, `v_geciken_iadeler`, `v_musait_araclar`, `v_bakimi_yaklasan_araclar`, `mv_sube_aylik_gelir`, `v_odeme_ozeti` | — | — |
 | `/araclar` | `v_musait_araclar` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | — |
-| `/kiralama/yeni` | `v_musait_araclar`, `v_musteri_maskeli` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | `sp_kiralama_olustur` |
+| `/kiralama/yeni` | `v_musait_araclar`, `v_musteri_maskeli` | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani` | `sp_musteri_ekle`, `sp_kiralama_olustur` |
 | `/kiralamalar` | `v_aktif_kiralamalar` | `fn_gecikme_cezasi` | `sp_arac_iade`, `sp_kiralama_iptal` |
 | `/geciken-iadeler` | `v_geciken_iadeler` | `fn_gecikme_cezasi` | `sp_arac_iade` |
 | `/bakim` | `v_bakimi_yaklasan_araclar` | — | — |
-| `/musteriler` | `v_musteri_maskeli`, `v_musteri_kiralama_gecmisi` | (`fn_maskele_*` view içinde) | — |
+| `/musteriler` | `v_musteri_maskeli`, `v_musteri_kiralama_gecmisi` | (`fn_maskele_*` view içinde) | `sp_musteri_ekle` |
 | `/raporlar` | `mv_sube_aylik_gelir`, `v_odeme_ozeti` | — | `REFRESH MATERIALIZED VIEW CONCURRENTLY` |
 | `/raporlar/csv` | `mv_sube_aylik_gelir` | — | — |
 | `/guvenlik-demo` | `v_musteri_maskeli`, `v_aktif_kiralamalar` (+ `musteri`, `kiralama` reddedilen denemeler) | `fn_aktif_kullanici_sube_id` | `INSERT` (reddedilir, her zaman ROLLBACK) |
 
-Kullanılan: 8 view'ın 7'si (`v_sube_aylik_gelir` yalnızca performans karşılaştırmasında), MV, 3 procedure'ün 3'ü, 9 fonksiyonun 8'i (`fn_oturum_personeli` procedure'ler içinden dolaylı olarak).
+Kullanılan: 8 view'ın 7'si (`v_sube_aylik_gelir` yalnızca performans karşılaştırmasında), MV, 4 procedure'ün 4'ü, 9 fonksiyonun 8'i (`fn_oturum_personeli` procedure'ler içinden dolaylı olarak).

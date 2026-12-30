@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Islem } from "@/lib/db";
+import type { MusteriGirdisi } from "@/lib/semalar";
 
 export interface MaskeliMusteri {
   musteri_id: number;
@@ -8,7 +9,7 @@ export interface MaskeliMusteri {
   soyad: string;
   tc_no_maskeli: string;
   telefon_maskeli: string;
-  email_maskeli: string;
+  email_maskeli: string | null;
   ehliyet_no: string;
   yas: number;
   ehliyet_yili: number;
@@ -71,7 +72,7 @@ export function maskeliMusteri(t: Islem, musteriId: number) {
 export interface HamMusteri {
   tc_no: string;
   telefon: string;
-  email: string;
+  email: string | null;
   ehliyet_no: string;
   dogum_tarihi: string;
   ehliyet_tarihi: string;
@@ -92,4 +93,17 @@ export function hamMusteri(t: Islem, musteriId: number) {
 /** Toplam müşteri sayısı (v_musteri_maskeli) */
 export async function musteriSayisi(t: Islem): Promise<number> {
   return (await t.tekSatir<{ n: number }>(`SELECT count(*) AS n FROM v_musteri_maskeli`))?.n ?? 0;
+}
+
+/**
+ * CALL sp_musteri_ekle — personelin musteri tablosunda yetkisi yoktur; kayıt
+ * yalnızca bu SECURITY DEFINER procedure ile eklenir.
+ */
+export async function musteriEkle(t: Islem, m: MusteriGirdisi): Promise<number> {
+  const s = await t.tekSatir<{ p_musteri_id: number }>(
+    `CALL sp_musteri_ekle($1, $2, $3, $4::date, $5, $6, $7::date, $8, NULL)`,
+    [m.tcNo, m.ad, m.soyad, m.dogumTarihi, m.telefon, m.ehliyetNo, m.ehliyetTarihi, m.email || null],
+  );
+  if (!s) throw new Error("Procedure müşteri numarası döndürmedi.");
+  return s.p_musteri_id;
 }

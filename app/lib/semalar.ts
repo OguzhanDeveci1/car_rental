@@ -59,3 +59,19 @@ export const iptalSemasi = z.object({
   neden: z.string().trim().min(3, "İptal nedenini en az 3 karakterle yazın.").max(255, "En fazla 255 karakter."),
 });
 export type IptalGirdisi = z.infer<typeof iptalSemasi>;
+
+/** Tekrar (TC, e-posta, ehliyet no) ve 18 yaş/ehliyet denetimi sp_musteri_ekle'dedir. */
+export const musteriSemasi = z.object({
+  tcNo: z.string().trim().regex(/^[1-9]\d{10}$/, "TC kimlik no 11 haneli olmalı ve 0 ile başlamamalı."),
+  ad: z.string().trim().min(1, "Ad girin.").max(50, "En fazla 50 karakter."),
+  soyad: z.string().trim().min(1, "Soyad girin.").max(50, "En fazla 50 karakter."),
+  dogumTarihi: tarih,
+  telefon: z
+    .string()
+    .trim()
+    .refine((v) => /^(90|0)?[1-9]\d{9}$/.test(v.replace(/\D/g, "")), "Telefonu alan koduyla girin (örn. 0532 123 45 67)."),
+  email: z.union([z.literal(""), z.email("E-posta adresi geçersiz.").max(150, "En fazla 150 karakter.")]),
+  ehliyetNo: z.string().trim().min(1, "Ehliyet no girin.").max(20, "En fazla 20 karakter."),
+  ehliyetTarihi: tarih,
+});
+export type MusteriGirdisi = z.infer<typeof musteriSemasi>;

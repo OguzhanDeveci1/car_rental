@@ -62,7 +62,7 @@ PostgreSQL'de `PUBLIC` sunucudaki bütün rolleri temsil eder ve varsayılan ola
 
 | Nesne | rol_yonetici | rol_sube_personeli | rol_muhasebe | app_kullanici |
 |---|---|---|---|---|
-| `sp_kiralama_olustur`, `sp_arac_iade`, `sp_kiralama_iptal` | X | X | — | X |
+| `sp_kiralama_olustur`, `sp_arac_iade`, `sp_kiralama_iptal`, `sp_musteri_ekle` | X | X | — | X |
 | `fn_maskele_tc/telefon/email` | X | X | — | X |
 | `fn_arac_musait_mi`, `fn_kiralama_ucreti`, `fn_indirim_orani`, `fn_gecikme_cezasi` | X | X | — | X |
 | `fn_aktif_kullanici_sube_id` | X | X | — | — |

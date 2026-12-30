@@ -217,6 +217,47 @@ ROLLBACK;
 
 
 -- =============================================================
+-- Senaryo 5: yeni müşteri (sp_musteri_ekle) → hemen kiralama
+-- =============================================================
+\echo ''
+\echo '=== 5) Yeni müşteri → kiralama ==='
+BEGIN;
+CALL sp_musteri_ekle('19999999980', ' Deneme ', 'Müşteri', (current_date - INTERVAL '30 years')::date,
+                     '+90 532 123 45 67', 'TEST-YENI-1', (current_date - INTERVAL '5 years')::date,
+                     'Deneme.Musteri@ornek.com', NULL) \gset
+SELECT ad, telefon, email, kayit_tarihi,
+       CASE WHEN ad = 'Deneme' AND telefon = '05321234567' AND email = 'deneme.musteri@ornek.com'
+             AND kayit_tarihi = current_date THEN 'OK' ELSE 'HATA' END AS sonuc
+FROM musteri WHERE musteri_id = :p_musteri_id;
+
+\echo '--- Yeni müşteriye hemen kiralama yapılabilir:'
+SELECT :p_musteri_id AS eklenen \gset
+CALL sp_kiralama_olustur(:arac, :eklenen, :personel, current_date, current_date + 3, NULL) \gset
+SELECT CASE WHEN musteri_id = :eklenen THEN 'OK' ELSE 'HATA' END AS sonuc
+FROM kiralama WHERE kiralama_id = :p_kiralama_id;
+
+\echo '--- E-posta isteğe bağlı; 21 yaş altı kaydedilir ama NOTICE ile bildirilir (Kural 2):'
+CALL sp_musteri_ekle('19999999981', 'Genç', 'Müşteri', (current_date - INTERVAL '20 years')::date,
+                     '05321234568', 'TEST-YENI-2', (current_date - INTERVAL '1 year')::date, '', NULL) \gset
+SELECT CASE WHEN email IS NULL THEN 'OK' ELSE 'HATA' END AS sonuc FROM musteri WHERE musteri_id = :p_musteri_id;
+
+SELECT h.*
+FROM (VALUES
+  ('Aynı TC no',      '23505', $t$'19999999980','A','B','1990-01-01','05321234567','TEST-X','2015-01-01'$t$),
+  ('Aynı e-posta',    '23505', $t$'19999999982','A','B','1990-01-01','05321234567','TEST-X','2015-01-01','DENEME.musteri@ornek.com'$t$),
+  ('Aynı ehliyet no', '23505', $t$'19999999982','A','B','1990-01-01','05321234567','TEST-YENI-1','2015-01-01'$t$),
+  ('10 haneli TC no', '23514', $t$'1999999998','A','B','1990-01-01','05321234567','TEST-X','2015-01-01'$t$),
+  ('Geçersiz e-posta','23514', $t$'19999999982','A','B','1990-01-01','05321234567','TEST-X','2015-01-01','eposta'$t$),
+  ('18 yaşından önce ehliyet', '23514', $t$'19999999982','A','B','2000-01-01','05321234567','TEST-X','2015-01-01'$t$),
+  ('Gelecekte ehliyet tarihi', '22023', $t$'19999999982','A','B','1990-01-01','05321234567','TEST-X',current_date + 1$t$),
+  ('Eksik telefon hanesi', '22023', $t$'19999999982','A','B','1990-01-01','0532123','TEST-X','2015-01-01'$t$),
+  ('Boş ad',          '22004', $t$'19999999982',' ','B','1990-01-01','05321234567','TEST-X','2015-01-01'$t$)
+) AS v(t, kod, p)
+CROSS JOIN LATERAL pg_temp.hata_testi(v.t, v.kod, format('CALL sp_musteri_ekle(%s)', v.p)) AS h;
+ROLLBACK;
+
+
+-- =============================================================
 -- Hata durumları — her biri beklenen SQLSTATE ve mesajı vermeli
 -- =============================================================
 \echo ''

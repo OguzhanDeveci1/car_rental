@@ -7,8 +7,9 @@ Kaynak: `sql/06_procedurelar.sql` · Testler: `tests/procedure_testleri.sql` · 
 | `sp_kiralama_olustur` | Yeni kiralama oluşturur | 1, 2, 3, 4, 5, 7, 10 |
 | `sp_arac_iade` | Aktif kiralamayı iade ile kapatır, ödemeyi alır | 6, 7, 8, 9 |
 | `sp_kiralama_iptal` | Başlamamış kiralamayı iptal eder | 1, 7 |
+| `sp_musteri_ekle` | Yeni müşteri kaydeder | — (Kural 2 için bilgi verir) |
 
-Üçü de `CREATE PROCEDURE` ile tanımlanır ve `CALL` ile çağrılır. Hatalarda Türkçe mesajla `RAISE EXCEPTION` verilir. Her hatanın bir SQLSTATE kodu vardır, çoğunda da `HINT` bulunur. Ön yüz mesajı kullanıcıya doğrudan gösterebilir, koda göre de davranabilir. Başarılı çağrılar özet bilgiyi `RAISE NOTICE` ile verir.
+Dördü de `CREATE PROCEDURE` ile tanımlanır ve `CALL` ile çağrılır. Hatalarda Türkçe mesajla `RAISE EXCEPTION` verilir. Her hatanın bir SQLSTATE kodu vardır, çoğunda da `HINT` bulunur. Ön yüz mesajı kullanıcıya doğrudan gösterebilir, koda göre de davranabilir. Başarılı çağrılar özet bilgiyi `RAISE NOTICE` ile verir.
 
 ## Güvenlik: neden SECURITY DEFINER?
 
@@ -202,9 +203,40 @@ CALL sp_kiralama_iptal(p_kiralama_id, p_neden);
 
 ---
 
+## 4) `sp_musteri_ekle`
+
+```sql
+CALL sp_musteri_ekle(p_tc_no, p_ad, p_soyad, p_dogum_tarihi, p_telefon, p_ehliyet_no, p_ehliyet_tarihi, p_email, p_musteri_id);
+-- örn: CALL sp_musteri_ekle('19999999980', 'Deniz', 'Örnek', '1995-04-12', '0532 123 45 67', 'ORN-1', '2016-06-01', 'deniz@ornek.com', NULL);
+```
+
+`p_email` isteğe bağlıdır. `p_musteri_id` INOUT'tur: NULL verilir, oluşan numara döner.
+
+Şube personelinin `musteri` tablosunda hiçbir yetkisi yoktur. Müşteriyi bu procedure ile ekler, eklediği kaydı `v_musteri_maskeli` üzerinden maskeli görür.
+
+### Akış
+
+1. Muhasebe oturumu reddedilir (EXECUTE yetkisi de yoktur).
+2. Zorunlu alanlar, uzunluklar, TC, e-posta ve telefon biçimi denetlenir. Telefon `0XXXXXXXXXX` biçimine getirilir, e-posta küçük harfe çevrilir.
+3. Tarihler gelecekte olamaz; ehliyet 18 yaşından önce alınmış olamaz.
+4. Kayıt eklenir. Tekrarı `uq_musteri_tc_no`, `uq_musteri_email` ve `uq_musteri_ehliyet_no` kısıtları engeller; procedure hatayı Türkçe mesaja çevirir.
+5. Müşteri Kural 2'yi henüz sağlamıyorsa kayıt yine yapılır, kiralayabileceği tarih NOTICE ile bildirilir. Kural 2 kiralamanın başlangıç gününe göre `sp_kiralama_olustur` içinde denetlenir.
+
+### Hata mesajları
+
+| Durum | SQLSTATE | Mesaj (örnek) |
+|---|---|---|
+| Boş zorunlu alan | 22004 | TC no, ad, soyad, … boş bırakılamaz. |
+| Geçersiz telefon, gelecekteki tarih, fazla uzun değer | 22023 | Telefon numarası geçersiz. |
+| Geçersiz TC / e-posta, 18 yaşından önce ehliyet | 23514 | TC kimlik numarası 11 haneli olmalı ve 0 ile başlamamalıdır. |
+| Tekrar eden TC / e-posta / ehliyet no | 23505 | Bu TC kimlik numarası başka bir müşteride kayıtlı. |
+| Muhasebe oturumu | 42501 | Muhasebe personeli müşteri ekleyemez. |
+
+---
+
 ## Testler
 
-`tests/procedure_testleri.sql` gerçek test verisiyle çalışır. Her senaryo `BEGIN … ROLLBACK` içindedir, veritabanında iz bırakmaz. Hata testleri, hatayı yakalayıp gelen SQLSTATE'i beklenenle karşılaştıran yardımcı bir fonksiyonla çalışır. Son çalıştırmada **32/32 OK** alındı.
+`tests/procedure_testleri.sql` gerçek test verisiyle çalışır. Her senaryo `BEGIN … ROLLBACK` içindedir, veritabanında iz bırakmaz. Hata testleri, hatayı yakalayıp gelen SQLSTATE'i beklenenle karşılaştıran yardımcı bir fonksiyonla çalışır. Son çalıştırmada **45/45 OK** alındı.
 
 | Senaryo | Kontrol edilen |
 |---|---|
@@ -212,7 +244,8 @@ CALL sp_kiralama_iptal(p_kiralama_id, p_neden);
 | 2. Gecikmiş kiralamanın iadesi | Ceza = gecikme × tarihsel ücret × 1,5; ödeme toplam + ceza; bakiye 0 |
 | 3. Bakım eşiği | İade km'si son bakım + 10.000 → araç `bakimda`; ardından kiralama denemesi `55000` |
 | 4. İleri tarihli kiralama → iptal | Araç `musait` kalır; başlamamış kiralama iade edilemez; iptal + neden kaydı; aynı tarihler yeniden kiralanabilir; ikinci iptal reddedilir |
+| 5. Yeni müşteri → kiralama | Telefon ve e-posta tek biçime getirilir, yeni müşteriye hemen kiralama yapılır, boş e-posta NULL olur; 9 hata testi (tekrar eden TC/e-posta/ehliyet no, geçersiz TC/e-posta/telefon, 18 yaşından önce ehliyet, gelecekteki tarih, boş ad) |
 | Hata durumları (19 test) | Çakışan tarih, iade edilmemiş araç, 21 yaş altı, yeni ehliyet, başka şube personeli, muhasebe personeli, bakımdaki araç, geçmiş tarih, 91 gün, olmayan araç, boş parametre, km azalması, tamamlanmış kiralamayı iade, olmayan kiralama, kart son 4 eksik, geçersiz ödeme yöntemi, başlamış/tamamlanmış kiralamayı iptal, boş iptal nedeni |
-| Güvenlik | Üç procedure SECURITY DEFINER, `search_path=public, pg_temp`, PUBLIC'te EXECUTE yok |
+| Güvenlik | Dört procedure SECURITY DEFINER, `search_path=public, pg_temp`, PUBLIC'te EXECUTE yok |
 
-Oturum kimliğine dayalı kontroller (`personel_ist`'in Ankara aracını kiralayamaması ve Ankara kiralamasını iade edememesi, başka personel adına kiralama, `muhasebe1`'in kiralama yapamaması) demo kullanıcılarla `tests/yetki_testleri.sh` içinde test edilir: hem kullanıcının kendi adıyla bağlanarak hem de ön yüz yolunda (`app_kullanici` + `SET LOCAL ROLE`). Son çalıştırma: **55/55 OK** (`tests/sonuclar/yetki_ozet.md`). Ön yüzde aynı kontroller `/kiralama/yeni` ve `/guvenlik-demo` sayfalarında görülebilir.
+Oturum kimliğine dayalı kontroller (`personel_ist`'in Ankara aracını kiralayamaması ve Ankara kiralamasını iade edememesi, başka personel adına kiralama, `muhasebe1`'in kiralama yapamaması) demo kullanıcılarla `tests/yetki_testleri.sh` içinde test edilir: hem kullanıcının kendi adıyla bağlanarak hem de ön yüz yolunda (`app_kullanici` + `SET LOCAL ROLE`). Son çalıştırma: **60/60 OK** (`tests/sonuclar/yetki_ozet.md`). Ön yüzde aynı kontroller `/kiralama/yeni` ve `/guvenlik-demo` sayfalarında görülebilir.
